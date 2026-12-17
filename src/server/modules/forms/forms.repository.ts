@@ -1,0 +1,260 @@
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import type { Database, FieldRow, FormRow } from "../../database";
+import { fields, forms, submissions } from "../../database";
+import type { FormField, FormSettings, FormTheme } from "@/shared/schemas/form.schema";
+
+export interface FormCounts {
+  fieldCount: number;
+  submissionCount: number;
+}
+
+export class FormsRepository {
+  constructor(private readonly db: Database) {}
+
+  async listByOwner(ownerId: string): Promise<Array<FormRow & FormCounts>> {
+    const formRows = await this.db
+      .select()
+      .from(forms)
+      .where(eq(forms.ownerId, ownerId))
+      .orderBy(desc(forms.updatedAt));
+
+    if (formRows.length === 0) return [];
+
+    const formIds = formRows.map((f) => f.id);
+
+    const [fieldCountRows, submissionCountRows] = await Promise.all([
+      this.db
+        .select({
+          formId: fields.formId,
+          count: sql<number>`count(*)`,
+        })
+        .from(fields)
+        .where(and(inArray(fields.formId, formIds), eq(fields.isArchived, 0)))
+        .groupBy(fields.formId),
+      this.db
+        .select({
+          formId: submissions.formId,
+          count: sql<number>`count(*)`,
+        })
+        .from(submissions)
+        .where(inArray(submissions.formId, formIds))
+        .groupBy(submissions.formId),
+    ]);
+
+    const fieldCountMap = new Map(
+      fieldCountRows.map((r) => [r.formId, Number(r.count)])
+    );
+    const submissionCountMap = new Map(
+      submissionCountRows.map((r) => [r.formId, Number(r.count)])
+    );
+
+    return formRows.map((row) => ({
+      ...row,
+      fieldCount: fieldCountMap.get(row.id) ?? 0,
+      submissionCount: submissionCountMap.get(row.id) ?? 0,
+    }));
+  }
+
+  async findById(id: string): Promise<FormRow | null> {
+    const rows = await this.db
+      .select()
+      .from(forms)
+      .where(eq(forms.id, id))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async findBySlug(slug: string): Promise<FormRow | null> {
+    const rows = await this.db
+      .select()
+      .from(forms)
+      .where(eq(forms.slug, slug))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async slugExists(slug: string, excludeFormId?: string): Promise<boolean> {
+    const existing = await this.findBySlug(slug);
+    if (!existing) return false;
+    return excludeFormId ? existing.id !== excludeFormId : true;
+  }
+
+  async getActiveFields(formId: string): Promise<FieldRow[]> {
+    return this.db
+      .select()
+      .from(fields)
+      .where(and(eq(fields.formId, formId), eq(fields.isArchived, 0)))
+      .orderBy(asc(fields.position));
+  }
+
+  async getAllFields(formId: string): Promise<FieldRow[]> {
+    return this.db
+      .select()
+      .from(fields)
+      .where(eq(fields.formId, formId))
+      .orderBy(asc(fields.position));
+  }
+
+  async countSubmissions(formId: string): Promise<number> {
+    const rows = await this.db
+      .select({ count: sql<number>`count(*)` })
+      .from(submissions)
+      .where(eq(submissions.formId, formId));
+    return Number(rows[0]?.count ?? 0);
+  }
+
+  async createWithFields(
+    formInput: {
+      id: string;
+      ownerId: string;
+      slug: string;
+      title: string;
+      description: string;
+      layoutMode: "conversational" | "classic";
+      theme: FormTheme;
+      settings: FormSettings;
+      requireGoogleLogin: boolean;
+      status: "draft" | "published" | "closed";
+      closesAt: number | null;
+      now: number;
+    },
+    initialFields: Array<Omit<FormField, "position">>
+  ): Promise<void> {
+    const insertFormStmt = this.db.insert(forms).values({
+      id: formInput.id,
+      ownerId: formInput.ownerId,
+      slug: formInput.slug,
+      title: formInput.title,
+      description: formInput.description,
+      layoutMode: formInput.layoutMode,
+      themeJson: JSON.stringify(formInput.theme),
+      settingsJson: JSON.stringify(formInput.settings),
+      requireGoogleLogin: formInput.requireGoogleLogin ? 1 : 0,
+      status: formInput.status,
+      closesAt: formInput.closesAt,
+      createdAt: formInput.now,
+      updatedAt: formInput.now,
+    });
+
+    if (initialFields.length === 0) {
+      await insertFormStmt;
+      return;
+    }
+
+    const insertFieldsStmt = this.db.insert(fields).values(
+      initialFields.map((field, index) => ({
+        id: field.id,
+        formId: formInput.id,
+        position: index,
+        type: field.type,
+        label: field.label,
+        description: field.description,
+        placeholder: field.placeholder,
+        optionsJson: JSON.stringify(field.options ?? {}),
+        validationJson: JSON.stringify(field.validation ?? { format: "none" }),
+        isRequired: field.isRequired ? 1 : 0,
+        isArchived: 0,
+      }))
+    );
+
+    await this.db.batch([insertFormStmt, insertFieldsStmt]);
+  }
+
+  async updateForm(
+    id: string,
+    patch: Partial<typeof forms.$inferInsert>
+  ): Promise<FormRow | null> {
+    const rows = await this.db
+      .update(forms)
+      .set({ ...patch, updatedAt: Date.now() })
+      .where(eq(forms.id, id))
+      .returning();
+    return rows[0] ?? null;
+  }
+
+  async deleteForm(id: string): Promise<void> {
+    await this.db.delete(forms).where(eq(forms.id, id));
+  }
+
+  /**
+   * Atomically upserts/reorders fields via D1 batch() while preserving stable field IDs.
+   * Removed fields are soft-archived when the form already has submissions so historical
+   * responses retain full schema fidelity, or hard-deleted if submissionCount === 0.
+   */
+  async replaceFieldsAtomic(
+    formId: string,
+    nextFields: Array<Omit<FormField, "position">>,
+    existingFields: FieldRow[],
+    preserveHistory: boolean
+  ): Promise<void> {
+    const existingById = new Map(existingFields.map((f) => [f.id, f]));
+    const incomingIds = new Set(nextFields.map((f) => f.id));
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const statements: any[] = [];
+
+    for (const existing of existingFields) {
+      if (!incomingIds.has(existing.id) && existing.isArchived === 0) {
+        if (preserveHistory) {
+          statements.push(
+            this.db
+              .update(fields)
+              .set({ isArchived: 1, position: 9999 })
+              .where(and(eq(fields.id, existing.id), eq(fields.formId, formId)))
+          );
+        } else {
+          statements.push(
+            this.db
+              .delete(fields)
+              .where(and(eq(fields.id, existing.id), eq(fields.formId, formId)))
+          );
+        }
+      }
+    }
+
+    nextFields.forEach((field, index) => {
+      const payload = {
+        position: index,
+        type: field.type,
+        label: field.label,
+        description: field.description ?? "",
+        placeholder: field.placeholder ?? "",
+        optionsJson: JSON.stringify(field.options ?? {}),
+        validationJson: JSON.stringify(field.validation ?? { format: "none" }),
+        isRequired: field.isRequired ? 1 : 0,
+        isArchived: 0,
+      };
+
+      if (existingById.has(field.id)) {
+        statements.push(
+          this.db
+            .update(fields)
+            .set(payload)
+            .where(and(eq(fields.id, field.id), eq(fields.formId, formId)))
+        );
+      } else {
+        statements.push(
+          this.db.insert(fields).values({
+            id: field.id,
+            formId,
+            ...payload,
+          })
+        );
+      }
+    });
+
+    statements.push(
+      this.db
+        .update(forms)
+        .set({ updatedAt: Date.now() })
+        .where(eq(forms.id, formId))
+    );
+
+    if (statements.length === 1) {
+      await statements[0];
+      return;
+    }
+
+    await this.db.batch(statements as [typeof statements[0], ...typeof statements]);
+  }
+}

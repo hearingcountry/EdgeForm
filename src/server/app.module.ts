@@ -1,0 +1,54 @@
+import { Hono } from "hono";
+import { secureHeaders } from "hono/secure-headers";
+import type { AppEnv } from "./common/types/app-env";
+import { exceptionFilter } from "./common/exceptions/exception.filter";
+import { DatabaseModule } from "./database/database.module";
+import { optionalAuthGuard } from "./common/guards/optional-auth.guard";
+import { AuthModule } from "./modules/auth/auth.module";
+import { FormsModule } from "./modules/forms/forms.module";
+import { SubmissionsModule } from "./modules/submissions/submissions.module";
+import { PlayerModule } from "./modules/player/player.module";
+import { HealthModule } from "./modules/health/health.module";
+import { NotFoundException } from "./common/exceptions/http.exception";
+
+/**
+ * Root NestJS-inspired AppModule composing feature modules under `/api`.
+ */
+export function createAppModule() {
+  const api = new Hono<AppEnv>().basePath("/api");
+
+  api.use("*", async (c, next) => {
+    const requestId = c.req.header("cf-ray") ?? crypto.randomUUID();
+    c.set("requestId", requestId);
+    c.header("X-Request-Id", requestId);
+    await next();
+  });
+
+  api.use(
+    "*",
+    secureHeaders({
+      xFrameOptions: "DENY",
+      xContentTypeOptions: "nosniff",
+      referrerPolicy: "strict-origin-when-cross-origin",
+    })
+  );
+
+  api.use("*", DatabaseModule.middleware());
+  api.use("*", optionalAuthGuard());
+
+  api.route(HealthModule.basePath, HealthModule.register());
+  api.route(AuthModule.basePath, AuthModule.register());
+  api.route(FormsModule.basePath, FormsModule.register());
+  api.route(SubmissionsModule.basePath, SubmissionsModule.register());
+  api.route(PlayerModule.basePath, PlayerModule.register());
+
+  api.notFound(() => {
+    throw new NotFoundException("API endpoint not found.");
+  });
+
+  api.onError(exceptionFilter);
+
+  return api;
+}
+
+export type AppType = ReturnType<typeof createAppModule>;

@@ -1,0 +1,28 @@
+import { z } from "zod";
+
+export const userRoleSchema = z.enum(["admin", "respondent"]);
+export type UserRole = z.infer<typeof userRoleSchema>;
+
+export const userSchema = z.object({
+  id: z.string(),
+  email: z.email(),
+  name: z.string(),
+  avatarUrl: z.string().nullable(),
+  role: userRoleSchema,
+  createdAt: z.number(),
+});
+export type User = z.infer<typeof userSchema>;
+
+export const authMeResponseSchema = z.object({
+  user: userSchema.nullable(),
+  devAuthEnabled: z.boolean(),
+  googleOAuthConfigured: z.boolean(),
+});
+export type AuthMeResponse = z.infer<typeof authMeResponseSchema>;
+
+export const devLoginSchema = z.object({
+  email: z.email("Please enter a valid email address"),
+  name: z.string().trim().min(1, "Name is required").max(100),
+  role: userRoleSchema.optional(),
+});
+export type DevLoginInput = z.infer<typeof devLoginSchema>;

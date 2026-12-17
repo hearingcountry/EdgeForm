@@ -1,0 +1,84 @@
+import { Hono } from "hono";
+import type { AppEnv } from "../../common/types/app-env";
+import { adminGuard } from "../../common/guards/admin.guard";
+import { FormsRepository } from "../forms/forms.repository";
+import { FormsService } from "../forms/forms.service";
+import { SubmissionsRepository } from "./submissions.repository";
+import { SubmissionsService } from "./submissions.service";
+
+export function createSubmissionsController(): Hono<AppEnv> {
+  const router = new Hono<AppEnv>();
+  router.use("*", adminGuard());
+
+  const getService = (c: { get: (k: "db") => AppEnv["Variables"]["db"] }) => {
+    const db = c.get("db");
+    const formsRepo = new FormsRepository(db);
+    const formsService = new FormsService(formsRepo);
+    const submissionsRepo = new SubmissionsRepository(db);
+    return new SubmissionsService(formsRepo, formsService, submissionsRepo);
+  };
+
+  router.get("/", async (c) => {
+    const user = c.get("user")!;
+    const formId = c.req.param("id")!;
+    const page = Number(c.req.query("page") ?? "1") || 1;
+    const limit = Number(c.req.query("limit") ?? "25") || 25;
+
+    const result = await getService(c).listFormSubmissions(user.id, formId, {
+      page,
+      limit,
+    });
+    return c.json(result);
+  });
+
+  router.get("/analytics", async (c) => {
+    const user = c.get("user")!;
+    const formId = c.req.param("id")!;
+    const result = await getService(c).getFormAnalytics(user.id, formId);
+    return c.json(result);
+  });
+
+  router.get("/export", async (c) => {
+    const user = c.get("user")!;
+    const formId = c.req.param("id")!;
+    const format = (c.req.query("format") || "csv").toLowerCase();
+
+    if (format === "json") {
+      const { filename, payload } = await getService(c).exportAsJson(
+        user.id,
+        formId
+      );
+      return new Response(JSON.stringify(payload, null, 2), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Content-Disposition": `attachment; filename="${filename}"`,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+
+    const { filename, content } = await getService(c).exportAsCsv(
+      user.id,
+      formId
+    );
+    return new Response(content, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Cache-Control": "no-store",
+      },
+    });
+  });
+
+  router.delete("/:submissionId", async (c) => {
+    const user = c.get("user")!;
+    const formId = c.req.param("id")!;
+    const submissionId = c.req.param("submissionId")!;
+    await getService(c).deleteSubmission(user.id, formId, submissionId);
+    return c.json({ ok: true });
+  });
+
+  return router;
+}

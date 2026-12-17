@@ -1,0 +1,342 @@
+import type { FieldRow, FormRow } from "../../database";
+import { FormsRepository } from "./forms.repository";
+import { getStarterBlueprint } from "./forms.templates";
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from "../../common/exceptions/http.exception";
+import {
+  DEFAULT_FORM_SETTINGS,
+  DEFAULT_FORM_THEME,
+  RESERVED_SLUGS,
+  fieldOptionsSchema,
+  fieldValidationSchema,
+  formSettingsSchema,
+  formThemeSchema,
+  type CreateFormParsed,
+  type FieldOptions,
+  type FieldValidation,
+  type FormDetail,
+  type FormField,
+  type FormSettings,
+  type FormSummary,
+  type FormTheme,
+  type ReplaceFieldsInput,
+  type UpdateFormInput,
+} from "@/shared/schemas/form.schema";
+
+export function parseThemeJson(raw: string): FormTheme {
+  try {
+    return formThemeSchema.parse(JSON.parse(raw));
+  } catch {
+    return { ...DEFAULT_FORM_THEME };
+  }
+}
+
+export function parseSettingsJson(raw: string): FormSettings {
+  try {
+    return formSettingsSchema.parse(JSON.parse(raw));
+  } catch {
+    return { ...DEFAULT_FORM_SETTINGS };
+  }
+}
+
+export function mapFieldRow(row: FieldRow): FormField {
+  let parsedOptions: FieldOptions = {};
+  let parsedValidation: FieldValidation = { format: "none" };
+  try {
+    parsedOptions = fieldOptionsSchema.parse(JSON.parse(row.optionsJson));
+  } catch {
+    parsedOptions = {};
+  }
+  try {
+    parsedValidation = fieldValidationSchema.parse(
+      JSON.parse(row.validationJson)
+    );
+  } catch {
+    parsedValidation = { format: "none" };
+  }
+
+  return {
+    id: row.id,
+    position: row.position,
+    type: row.type,
+    label: row.label,
+    description: row.description,
+    placeholder: row.placeholder,
+    options: parsedOptions,
+    validation: parsedValidation,
+    isRequired: row.isRequired === 1,
+  };
+}
+
+function slugifyTitle(title: string): string {
+  const base = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 44);
+  return base.length >= 3 ? base : "form";
+}
+
+function randomShortSuffix(): string {
+  const bytes = new Uint8Array(3);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(36).padStart(2, "0"))
+    .join("")
+    .slice(0, 5);
+}
+
+export class FormsService {
+  constructor(private readonly formsRepo: FormsRepository) {}
+
+  async listOwnerForms(ownerId: string): Promise<{
+    forms: FormSummary[];
+    stats: {
+      totalForms: number;
+      publishedForms: number;
+      draftForms: number;
+      totalSubmissions: number;
+    };
+  }> {
+    const rows = await this.formsRepo.listByOwner(ownerId);
+    const items: FormSummary[] = rows.map((row) => ({
+      id: row.id,
+      slug: row.slug,
+      title: row.title,
+      description: row.description,
+      layoutMode: row.layoutMode,
+      requireGoogleLogin: row.requireGoogleLogin === 1,
+      status: row.status,
+      closesAt: row.closesAt,
+      fieldCount: row.fieldCount,
+      submissionCount: row.submissionCount,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    }));
+
+    const stats = items.reduce(
+      (acc, form) => {
+        acc.totalForms += 1;
+        if (form.status === "published") acc.publishedForms += 1;
+        if (form.status === "draft") acc.draftForms += 1;
+        acc.totalSubmissions += form.submissionCount;
+        return acc;
+      },
+      {
+        totalForms: 0,
+        publishedForms: 0,
+        draftForms: 0,
+        totalSubmissions: 0,
+      }
+    );
+
+    return { forms: items, stats };
+  }
+
+  async getOwnerFormDetail(ownerId: string, formId: string): Promise<FormDetail> {
+    const formRow = await this.assertOwnedForm(ownerId, formId);
+    const [fieldRows, submissionCount] = await Promise.all([
+      this.formsRepo.getActiveFields(formId),
+      this.formsRepo.countSubmissions(formId),
+    ]);
+
+    return this.toFormDetail(formRow, fieldRows, submissionCount);
+  }
+
+  async createForm(ownerId: string, input: CreateFormParsed): Promise<FormDetail> {
+    const slug = input.slug
+      ? await this.ensureUniqueSlug(input.slug)
+      : await this.generateAvailableSlug(input.title);
+
+    const blueprint = getStarterBlueprint(input.template ?? "blank", input.title);
+    const id = crypto.randomUUID();
+    const now = Date.now();
+    const initialFields = blueprint.fields.map((field) => ({
+      ...field,
+      id: crypto.randomUUID(),
+    }));
+
+    await this.formsRepo.createWithFields(
+      {
+        id,
+        ownerId,
+        slug,
+        title: input.title,
+        description: input.description || blueprint.description,
+        layoutMode: blueprint.layoutMode,
+        theme: blueprint.theme,
+        settings: blueprint.settings,
+        requireGoogleLogin: blueprint.requireGoogleLogin,
+        status: "draft",
+        closesAt: null,
+        now,
+      },
+      initialFields
+    );
+
+    return this.getOwnerFormDetail(ownerId, id);
+  }
+
+  async updateForm(
+    ownerId: string,
+    formId: string,
+    input: UpdateFormInput
+  ): Promise<FormDetail> {
+    await this.assertOwnedForm(ownerId, formId);
+
+    const patch: Record<string, unknown> = {};
+    if (input.title !== undefined) patch.title = input.title;
+    if (input.description !== undefined) patch.description = input.description;
+    if (input.slug !== undefined) {
+      if (await this.formsRepo.slugExists(input.slug, formId)) {
+        throw new ConflictException(
+          "This URL slug is already in use by another form.",
+          "SLUG_TAKEN"
+        );
+      }
+      patch.slug = input.slug;
+    }
+    if (input.layoutMode !== undefined) patch.layoutMode = input.layoutMode;
+    if (input.theme !== undefined) patch.themeJson = JSON.stringify(input.theme);
+    if (input.settings !== undefined)
+      patch.settingsJson = JSON.stringify(input.settings);
+    if (input.requireGoogleLogin !== undefined)
+      patch.requireGoogleLogin = input.requireGoogleLogin ? 1 : 0;
+    if (input.status !== undefined) patch.status = input.status;
+    if (input.closesAt !== undefined) patch.closesAt = input.closesAt;
+
+    await this.formsRepo.updateForm(formId, patch);
+    return this.getOwnerFormDetail(ownerId, formId);
+  }
+
+  async replaceFields(
+    ownerId: string,
+    formId: string,
+    input: ReplaceFieldsInput
+  ): Promise<FormDetail> {
+    await this.assertOwnedForm(ownerId, formId);
+
+    const [existingFields, submissionCount] = await Promise.all([
+      this.formsRepo.getAllFields(formId),
+      this.formsRepo.countSubmissions(formId),
+    ]);
+
+    await this.formsRepo.replaceFieldsAtomic(
+      formId,
+      input.fields,
+      existingFields,
+      submissionCount > 0
+    );
+
+    return this.getOwnerFormDetail(ownerId, formId);
+  }
+
+  async duplicateForm(ownerId: string, formId: string): Promise<FormDetail> {
+    const source = await this.getOwnerFormDetail(ownerId, formId);
+    const copyTitle = `${source.title} (Copy)`.slice(0, 160);
+    const slug = await this.generateAvailableSlug(`${source.slug}-copy`);
+    const newId = crypto.randomUUID();
+    const now = Date.now();
+
+    const clonedFields = source.fields.map((field) => ({
+      ...field,
+      id: crypto.randomUUID(),
+      options: {
+        ...field.options,
+        choices: field.options.choices?.map((c) => ({
+          id: crypto.randomUUID(),
+          label: c.label,
+        })),
+      },
+    }));
+
+    await this.formsRepo.createWithFields(
+      {
+        id: newId,
+        ownerId,
+        slug,
+        title: copyTitle,
+        description: source.description,
+        layoutMode: source.layoutMode,
+        theme: source.theme,
+        settings: source.settings,
+        requireGoogleLogin: source.requireGoogleLogin,
+        status: "draft",
+        closesAt: source.closesAt,
+        now,
+      },
+      clonedFields
+    );
+
+    return this.getOwnerFormDetail(ownerId, newId);
+  }
+
+  async deleteForm(ownerId: string, formId: string): Promise<void> {
+    await this.assertOwnedForm(ownerId, formId);
+    await this.formsRepo.deleteForm(formId);
+  }
+
+  async assertOwnedForm(ownerId: string, formId: string): Promise<FormRow> {
+    const row = await this.formsRepo.findById(formId);
+    if (!row) {
+      throw new NotFoundException("Form not found.");
+    }
+    if (row.ownerId !== ownerId) {
+      throw new ForbiddenException("You do not have access to this form.");
+    }
+    return row;
+  }
+
+  private async ensureUniqueSlug(slug: string): Promise<string> {
+    if (RESERVED_SLUGS.has(slug) || (await this.formsRepo.slugExists(slug))) {
+      throw new ConflictException(
+        "This URL slug is already taken or reserved.",
+        "SLUG_TAKEN"
+      );
+    }
+    return slug;
+  }
+
+  private async generateAvailableSlug(seed: string): Promise<string> {
+    const base = slugifyTitle(seed);
+    if (!RESERVED_SLUGS.has(base) && !(await this.formsRepo.slugExists(base))) {
+      return base;
+    }
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const candidate = `${base}-${randomShortSuffix()}`.slice(0, 64);
+      if (
+        !RESERVED_SLUGS.has(candidate) &&
+        !(await this.formsRepo.slugExists(candidate))
+      ) {
+        return candidate;
+      }
+    }
+    return `form-${crypto.randomUUID().slice(0, 8)}`;
+  }
+
+  private toFormDetail(
+    row: FormRow,
+    fieldRows: FieldRow[],
+    submissionCount: number
+  ): FormDetail {
+    return {
+      id: row.id,
+      ownerId: row.ownerId,
+      slug: row.slug,
+      title: row.title,
+      description: row.description,
+      layoutMode: row.layoutMode,
+      theme: parseThemeJson(row.themeJson),
+      settings: parseSettingsJson(row.settingsJson),
+      requireGoogleLogin: row.requireGoogleLogin === 1,
+      status: row.status,
+      closesAt: row.closesAt,
+      fields: fieldRows.map(mapFieldRow),
+      submissionCount,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    };
+  }
+}
