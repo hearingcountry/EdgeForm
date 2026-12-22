@@ -44,6 +44,10 @@ export const fieldTypeSchema = z.enum([
   "rating",
   "date",
   "number",
+  "file_upload",
+  "nps",
+  "ranking",
+  "matrix",
 ]);
 export type FieldType = z.infer<typeof fieldTypeSchema>;
 
@@ -113,6 +117,13 @@ export const formSettingsSchema = z.object({
     }),
   publicLimitMode: publicLimitModeSchema.default("none"),
   showProgressBar: z.boolean().default(true),
+  /**
+   * Fields that are never rendered to the respondent. Their value is filled
+   * from URL query parameters (`?email=...`) or from the form's own defaults.
+   */
+  hiddenFieldIds: z.array(z.string().max(64)).max(20).default([]),
+  /** Default values applied to hidden fields when the URL does not provide one. */
+  hiddenDefaults: z.record(z.string().max(64), z.string().max(500)).default({}),
 });
 export type FormSettings = z.infer<typeof formSettingsSchema>;
 
@@ -132,9 +143,32 @@ export const ratingConfigSchema = z.object({
 });
 export type RatingConfig = z.infer<typeof ratingConfigSchema>;
 
+export const npsConfigSchema = z.object({
+  min: z.number().int().min(0).max(9).default(0),
+  max: z.number().int().min(1).max(10).default(10),
+  lowLabel: z.string().max(60).default("Not likely"),
+  highLabel: z.string().max(60).default("Very likely"),
+});
+export type NpsConfig = z.infer<typeof npsConfigSchema>;
+
+export const matrixConfigSchema = z.object({
+  rows: z.array(fieldChoiceSchema).max(30).default([]),
+  columns: z.array(fieldChoiceSchema).max(20).default([]),
+});
+export type MatrixConfig = z.infer<typeof matrixConfigSchema>;
+
+export const fileConfigSchema = z.object({
+  accept: z.string().trim().max(300).default("image/*,application/pdf"),
+  maxSizeMb: z.number().int().min(1).max(10).default(5),
+});
+export type FileConfig = z.infer<typeof fileConfigSchema>;
+
 export const fieldOptionsSchema = z.object({
   choices: z.array(fieldChoiceSchema).max(50).optional(),
   rating: ratingConfigSchema.optional(),
+  nps: npsConfigSchema.optional(),
+  matrix: matrixConfigSchema.optional(),
+  file: fileConfigSchema.optional(),
 });
 export type FieldOptions = z.infer<typeof fieldOptionsSchema>;
 
@@ -147,6 +181,38 @@ export const fieldValidationSchema = z.object({
 });
 export type FieldValidation = z.infer<typeof fieldValidationSchema>;
 
+/** Operators available when building conditional-visibility rules. */
+export const logicOperatorSchema = z.enum([
+  "equals",
+  "not_equals",
+  "contains",
+  "greater_than",
+  "less_than",
+  "is_answered",
+  "is_not_answered",
+]);
+export type LogicOperator = z.infer<typeof logicOperatorSchema>;
+
+/** What happens when a field's rule matches. */
+export const logicActionSchema = z.enum(["show", "hide", "require"]);
+export type LogicAction = z.infer<typeof logicActionSchema>;
+
+export const logicConditionSchema = z.object({
+  id: z.string().min(1).max(64),
+  sourceFieldId: z.string().min(1).max(64),
+  operator: logicOperatorSchema.default("equals"),
+  value: z.string().trim().max(300).default(""),
+});
+export type LogicCondition = z.infer<typeof logicConditionSchema>;
+
+export const fieldLogicSchema = z.object({
+  action: logicActionSchema.default("show"),
+  conditions: z.array(logicConditionSchema).max(10).default([]),
+});
+export type FieldLogic = z.infer<typeof fieldLogicSchema>;
+
+export const DEFAULT_FIELD_LOGIC: FieldLogic = fieldLogicSchema.parse({});
+
 export const formFieldSchema = z.object({
   id: z.string().min(1).max(64),
   position: z.number().int().min(0),
@@ -157,6 +223,10 @@ export const formFieldSchema = z.object({
   options: fieldOptionsSchema.default({}),
   validation: fieldValidationSchema.default({ format: "none" }),
   isRequired: z.boolean().default(false),
+  /** Conditional visibility rule for this question. */
+  logic: fieldLogicSchema.default({ action: "show", conditions: [] }),
+  /** Id of another question whose answer is piped into this question's label. */
+  pipeFrom: z.string().max(64).nullable().default(null),
 });
 export type FormField = z.infer<typeof formFieldSchema>;
 

@@ -10,11 +10,13 @@ import {
   DEFAULT_FORM_SETTINGS,
   DEFAULT_FORM_THEME,
   RESERVED_SLUGS,
+  fieldLogicSchema,
   fieldOptionsSchema,
   fieldValidationSchema,
   formSettingsSchema,
   formThemeSchema,
   type CreateFormParsed,
+  type FieldLogic,
   type FieldOptions,
   type FieldValidation,
   type FormDetail,
@@ -45,6 +47,7 @@ export function parseSettingsJson(raw: string): FormSettings {
 export function mapFieldRow(row: FieldRow): FormField {
   let parsedOptions: FieldOptions = {};
   let parsedValidation: FieldValidation = { format: "none" };
+  let parsedLogic: FieldLogic = { action: "show", conditions: [] };
   try {
     parsedOptions = fieldOptionsSchema.parse(JSON.parse(row.optionsJson));
   } catch {
@@ -57,6 +60,11 @@ export function mapFieldRow(row: FieldRow): FormField {
   } catch {
     parsedValidation = { format: "none" };
   }
+  try {
+    parsedLogic = fieldLogicSchema.parse(JSON.parse(row.logicJson));
+  } catch {
+    parsedLogic = { action: "show", conditions: [] };
+  }
 
   return {
     id: row.id,
@@ -67,6 +75,8 @@ export function mapFieldRow(row: FieldRow): FormField {
     placeholder: row.placeholder,
     options: parsedOptions,
     validation: parsedValidation,
+    logic: parsedLogic,
+    pipeFrom: row.pipeFrom ?? null,
     isRequired: row.isRequired === 1,
   };
 }
@@ -156,6 +166,8 @@ export class FormsService {
     const initialFields = blueprint.fields.map((field) => ({
       ...field,
       id: crypto.randomUUID(),
+      logic: field.logic ?? { action: "show", conditions: [] },
+      pipeFrom: field.pipeFrom ?? null,
     }));
 
     await this.formsRepo.createWithFields(

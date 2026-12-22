@@ -22,6 +22,9 @@ import {
 import { AppShell } from "@/client/components/app-shell";
 import { ResponsesAnalytics } from "@/client/features/responses/components/responses-analytics";
 import { ResponsesTable } from "@/client/features/responses/components/responses-table";
+import { FunnelAnalytics } from "@/client/features/responses/components/funnel-analytics";
+import { AiSummaryCard } from "@/client/features/ai/components/ai-summary-card";
+import { DeliveryLog } from "@/client/features/automation/components/delivery-log";
 import { Button } from "@/client/components/ui/button";
 import { Skeleton } from "@/client/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/client/components/ui/tabs";
@@ -150,12 +153,12 @@ function FormResponsesPage() {
                       : "rounded-md bg-[var(--studio-island)] px-2 py-0.5 text-[11px] font-semibold text-muted-foreground shadow-xs"
                   }
                 >
-                  {form.requireGoogleLogin ? "1:1 verified" : "Open"}
+                  {form.requireGoogleLogin ? "Verified" : "Open"}
                 </span>
               </div>
               <div className="studio-island flex items-center justify-between px-4 py-2.5">
                 <p className="text-[15px] font-semibold text-foreground">
-                  {form.requireGoogleLogin ? "Google Login (1:1)" : "Public Form"}
+                  {form.requireGoogleLogin ? "Google sign-in" : "Public Form"}
                 </p>
                 <span className="grid size-8 place-items-center rounded-xl bg-[#f3ecff] text-[#7c3aed] dark:bg-violet-500/18 dark:text-violet-400">
                   <HugeiconsIcon
@@ -171,6 +174,7 @@ function FormResponsesPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <TabsList>
                 <TabsTrigger value="analytics">Summary Charts</TabsTrigger>
+                <TabsTrigger value="funnel">Funnel</TabsTrigger>
                 <TabsTrigger value="table">
                   All Responses ({listRes?.total ?? form.submissionCount})
                 </TabsTrigger>
@@ -208,19 +212,30 @@ function FormResponsesPage() {
               </div>
             </div>
 
-            <TabsContent value="analytics" className="pt-2">
+            <TabsContent value="analytics" className="space-y-4 pt-2">
               {analyticsLoading ? (
                 <div className="grid gap-4 md:grid-cols-2">
                   <Skeleton className="h-52 rounded-xl" />
                   <Skeleton className="h-52 rounded-xl" />
                 </div>
               ) : (
-                <ResponsesAnalytics
-                  totalSubmissions={analyticsRes?.totalSubmissions ?? 0}
-                  dailyTimeline={analyticsRes?.dailyTimeline ?? []}
-                  fields={analyticsRes?.fields ?? []}
-                />
+                <>
+                  <ResponsesAnalytics
+                    totalSubmissions={analyticsRes?.totalSubmissions ?? 0}
+                    dailyTimeline={analyticsRes?.dailyTimeline ?? []}
+                    fields={analyticsRes?.fields ?? []}
+                  />
+                  <AiSummaryCard
+                    formId={form.id}
+                    hasResponses={(analyticsRes?.totalSubmissions ?? 0) > 0}
+                  />
+                </>
               )}
+            </TabsContent>
+
+            <TabsContent value="funnel" className="space-y-4 pt-2">
+              <FunnelAnalytics formId={form.id} />
+              <DeliveryLog formId={form.id} />
             </TabsContent>
 
             <TabsContent value="table" className="pt-2">

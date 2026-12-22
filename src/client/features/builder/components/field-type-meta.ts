@@ -5,8 +5,10 @@ import {
   CircleIcon,
   HashtagIcon,
   Menu01Icon,
+  PaperclipIcon,
   StarIcon,
   TextIcon,
+  ToggleLeftIcon,
 } from "@hugeicons/core-free-icons";
 import type { FieldType, FormField } from "@/shared/schemas/form.schema";
 
@@ -75,6 +77,34 @@ export const FIELD_TYPE_LIST: FieldTypeDefinition[] = [
     description: "Numeric value with optional min/max",
     icon: HashtagIcon,
   },
+  {
+    type: "nps",
+    label: "NPS Score",
+    shortLabel: "NPS",
+    description: "0–10 recommendation score",
+    icon: StarIcon,
+  },
+  {
+    type: "ranking",
+    label: "Ranking",
+    shortLabel: "Rank",
+    description: "Order options from best to worst",
+    icon: ToggleLeftIcon,
+  },
+  {
+    type: "matrix",
+    label: "Matrix",
+    shortLabel: "Matrix",
+    description: "Rate several items on the same scale",
+    icon: Menu01Icon,
+  },
+  {
+    type: "file_upload",
+    label: "File Upload",
+    shortLabel: "File",
+    description: "Attach a file to the response",
+    icon: PaperclipIcon,
+  },
 ];
 
 export const FIELD_TYPE_MAP = Object.fromEntries(
@@ -95,6 +125,8 @@ export function createDefaultField(
     options: {},
     validation: { format: "none" },
     isRequired: false,
+    logic: { action: "show", conditions: [] },
+    pipeFrom: null,
   };
 
   switch (type) {
@@ -169,6 +201,61 @@ export function createDefaultField(
         ...base,
         label: "Enter a number",
         placeholder: "0",
+      };
+    case "file_upload":
+      return {
+        ...base,
+        label: "Upload a file",
+        description: "Accepted files are attached to the response.",
+        options: {
+          file: {
+            accept: "image/*,application/pdf",
+            maxSizeMb: 5,
+          },
+        },
+      };
+    case "nps":
+      return {
+        ...base,
+        label: "How likely are you to recommend us?",
+        options: {
+          nps: {
+            min: 0,
+            max: 10,
+            lowLabel: "Not likely",
+            highLabel: "Very likely",
+          },
+        },
+      };
+    case "ranking":
+      return {
+        ...base,
+        label: "Rank these options",
+        options: {
+          choices: [
+            { id: crypto.randomUUID(), label: "Option A" },
+            { id: crypto.randomUUID(), label: "Option B" },
+            { id: crypto.randomUUID(), label: "Option C" },
+          ],
+        },
+      };
+    case "matrix":
+      return {
+        ...base,
+        label: "Rate each item",
+        options: {
+          matrix: {
+            rows: [
+              { id: crypto.randomUUID(), label: "Row 1" },
+              { id: crypto.randomUUID(), label: "Row 2" },
+            ],
+            columns: [
+              { id: crypto.randomUUID(), label: "Poor" },
+              { id: crypto.randomUUID(), label: "Good" },
+              { id: crypto.randomUUID(), label: "Excellent" },
+            ],
+          },
+        },
       };
   }
 }

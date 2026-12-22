@@ -232,7 +232,7 @@ export function InteractiveEventPass({ accent }: InteractiveEventPassProps) {
                         <span className="block text-[11px] text-[var(--ef-faint)]">
                           Access
                         </span>
-                        <span className="font-semibold">1 per Google</span>
+                        <span className="font-semibold">1 per person</span>
                       </div>
                       <div>
                         <span className="block text-[11px] text-[var(--ef-faint)]">

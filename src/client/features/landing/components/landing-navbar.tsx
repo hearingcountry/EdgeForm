@@ -27,14 +27,14 @@ const PRODUCT_ITEMS = [
   },
   {
     id: "analytics",
-    title: "Funnels & response charts",
-    desc: "Completion funnels, daily response heatmaps, and option breakdowns built in.",
+    title: "Response charts",
+    desc: "Daily response trends, rating averages, and option breakdowns built in.",
     href: "#analytics",
   },
   {
     id: "guard",
-    title: "One entry per Google account",
-    desc: "Server-verified identity and database uniqueness keep polls and RSVPs fair.",
+    title: "One entry per person",
+    desc: "Google sign-in and database uniqueness keep polls and RSVPs fair.",
     href: "#fairness",
   },
   {
@@ -177,7 +177,7 @@ export function LandingNavbar({ isAdmin, onSignIn }: LandingNavbarProps) {
             {[
               { href: "#playground", label: "Live studio" },
               { href: "#analytics", label: "Analytics" },
-              { href: "#fairness", label: "Google 1:1" },
+              { href: "#fairness", label: "Fair entries" },
               { href: "#templates", label: "Templates" },
               { href: "#self-host", label: "Self-host" },
             ].map((item) => (
@@ -255,7 +255,7 @@ export function LandingNavbar({ isAdmin, onSignIn }: LandingNavbarProps) {
               {[
                 { href: "#playground", label: "Live studio" },
                 { href: "#analytics", label: "Analytics" },
-                { href: "#fairness", label: "Google 1:1" },
+                { href: "#fairness", label: "Fair entries" },
                 { href: "#templates", label: "Templates" },
                 { href: "#self-host", label: "Self-host" },
                 { href: "#faq", label: "Questions" },

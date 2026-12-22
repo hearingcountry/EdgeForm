@@ -20,6 +20,8 @@ interface PlayerState {
   goNext: (totalFields: number) => void;
   goBack: (hasWelcome: boolean) => void;
   jumpToStep: (index: number) => void;
+  /** Clamps the current step when conditional logic hides the active question. */
+  syncStep: (maxIndex: number) => void;
   completeSubmission: (thankYouScreen: FormSettings["thankYouScreen"]) => void;
   reset: () => void;
 }
@@ -160,6 +162,14 @@ export const usePlayerStore = create<PlayerState>((set) => ({
         direction: index >= state.stepIndex ? "forward" : "backward",
         stepIndex: nextStep,
       };
+    }),
+
+  syncStep: (maxIndex) =>
+    set((state) => {
+      if (state.stepIndex <= maxIndex) return state;
+      const nextStep = Math.max(0, maxIndex);
+      saveDraftToSession(state.formSlug, state.answers, nextStep);
+      return { stepIndex: nextStep };
     }),
 
   completeSubmission: (thankYouScreen) =>

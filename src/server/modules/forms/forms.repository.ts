@@ -152,6 +152,8 @@ export class FormsRepository {
         placeholder: field.placeholder,
         optionsJson: JSON.stringify(field.options ?? {}),
         validationJson: JSON.stringify(field.validation ?? { format: "none" }),
+        logicJson: JSON.stringify(field.logic ?? { action: "show", conditions: [] }),
+        pipeFrom: field.pipeFrom ?? null,
         isRequired: field.isRequired ? 1 : 0,
         isArchived: 0,
       }))
@@ -221,6 +223,8 @@ export class FormsRepository {
         placeholder: field.placeholder ?? "",
         optionsJson: JSON.stringify(field.options ?? {}),
         validationJson: JSON.stringify(field.validation ?? { format: "none" }),
+        logicJson: JSON.stringify(field.logic ?? { action: "show", conditions: [] }),
+        pipeFrom: field.pipeFrom ?? null,
         isRequired: field.isRequired ? 1 : 0,
         isArchived: 0,
       };

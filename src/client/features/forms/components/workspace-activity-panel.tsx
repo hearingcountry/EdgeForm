@@ -24,7 +24,7 @@ const QUICK_STARTERS: Array<{
   {
     id: "event_registration",
     title: "Event RSVP",
-    subtitle: "Verified 1 per Google account",
+    subtitle: "One verified entry per person",
     badge: "Popular",
     badgeClass: "studio-pill-lime",
     iconBg: "bg-[#f3ecff] dark:bg-violet-500/18",

@@ -118,9 +118,9 @@ export function LuminousHero({
           </h1>
 
           <p className="mt-6 max-w-[54ch] text-[16px] leading-[1.6] text-[var(--ef-muted)] sm:text-[17.5px]">
-            Build conversational or classic forms with live response charts,
-            custom themes, and one entry per Google account — hosted on your own
-            Cloudflare.
+            The next step after Google Forms and Typeform: quick to build,
+            enjoyable to answer, and fully yours. Your brand, your data, no
+            response caps.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
@@ -447,7 +447,7 @@ export function LuminousHero({
                   className="size-4 text-[var(--ef-accent-ink)]"
                 />
                 <p className="text-[13px] font-medium text-[var(--ef-muted)]">
-                  Google 1:1 guard
+                  Repeat-entry guard
                 </p>
               </div>
               <span className="ef-pill-lime rounded-md px-2 py-0.5 text-[11px] font-semibold">

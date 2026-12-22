@@ -1,10 +1,21 @@
 import { z } from "zod";
 import type { FormField } from "./form.schema";
 
+export const uploadedFileAnswerSchema = z.object({
+  id: z.string().min(1).max(64),
+  fileName: z.string().min(1).max(255),
+  contentType: z.string().max(200).default(""),
+  sizeBytes: z.number().int().min(0).max(20 * 1024 * 1024).default(0),
+  url: z.string().max(2048).default(""),
+});
+export type UploadedFileAnswerParsed = z.infer<typeof uploadedFileAnswerSchema>;
+
 export const answerValueSchema = z.union([
   z.string(),
   z.number(),
   z.array(z.string()),
+  uploadedFileAnswerSchema,
+  z.record(z.string(), z.string()),
   z.null(),
 ]);
 export type AnswerValue = z.infer<typeof answerValueSchema>;
@@ -20,6 +31,12 @@ export interface StoredAnswerEntry {
   type: FormField["type"];
   value: AnswerValue;
 }
+
+/**
+ * Answer shape for a `file_upload` question. Kept separate from
+ * `AnswerValue` because it carries structured metadata rather than a scalar.
+ */
+export type UploadedFileAnswer = UploadedFileAnswerParsed;
 
 export interface SubmissionRecord {
   id: string;
@@ -69,9 +86,11 @@ export function validateFieldAnswer(
     if (field.isRequired) {
       return { ok: false, error: "This field is required" };
     }
-    return { ok: true, value: field.type === "multiple_choice" ? [] : null };
+    if (field.type === "multiple_choice" || field.type === "ranking") {
+      return { ok: true, value: [] };
+    }
+    return { ok: true, value: null };
   }
-
   const validation = field.validation ?? { format: "none" };
 
   switch (field.type) {
@@ -174,6 +193,81 @@ export function validateFieldAnswer(
         return { ok: false, error: "Please select a valid date" };
       }
       return { ok: true, value: rawValue };
+    }
+
+    case "nps": {
+      const numeric =
+        typeof rawValue === "number" ? rawValue : Number(rawValue);
+      const min = field.options.nps?.min ?? 0;
+      const max = field.options.nps?.max ?? 10;
+      if (!Number.isInteger(numeric) || numeric < min || numeric > max) {
+        return {
+          ok: false,
+          error: `Please pick a score between ${min} and ${max}`,
+        };
+      }
+      return { ok: true, value: numeric };
+    }
+
+    case "ranking": {
+      if (!Array.isArray(rawValue)) {
+        return { ok: false, error: "Please rank every option" };
+      }
+      const allowed = new Set((field.options.choices ?? []).map((c) => c.label));
+      const ranked = rawValue.map((v) => String(v));
+      if (allowed.size > 0 && ranked.some((v) => !allowed.has(v))) {
+        return { ok: false, error: "One or more ranked options are invalid" };
+      }
+      if (new Set(ranked).size !== ranked.length) {
+        return { ok: false, error: "Each option can only be ranked once" };
+      }
+      if (field.isRequired && allowed.size > 0 && ranked.length !== allowed.size) {
+        return { ok: false, error: "Please rank all options" };
+      }
+      return { ok: true, value: ranked };
+    }
+
+    case "matrix": {
+      const matrix = field.options.matrix;
+      const rowLabels = new Set((matrix?.rows ?? []).map((r) => r.label));
+      const columnLabels = new Set((matrix?.columns ?? []).map((c) => c.label));
+      if (rowLabels.size === 0 || columnLabels.size === 0) {
+        return { ok: false, error: "This matrix question is not configured" };
+      }
+      if (typeof rawValue !== "object" || rawValue === null || Array.isArray(rawValue)) {
+        return { ok: false, error: "Please answer every matrix row" };
+      }
+      const entries = Object.entries(rawValue as Record<string, string>);
+      for (const [rowLabel, columnLabel] of entries) {
+        if (!rowLabels.has(rowLabel)) {
+          return { ok: false, error: "One or more matrix rows are invalid" };
+        }
+        if (!columnLabels.has(String(columnLabel))) {
+          return { ok: false, error: "One or more matrix answers are invalid" };
+        }
+      }
+      if (field.isRequired && entries.length < rowLabels.size) {
+        return { ok: false, error: "Please answer every matrix row" };
+      }
+      return { ok: true, value: { ...(rawValue as Record<string, string>) } };
+    }
+
+    case "file_upload": {
+      if (typeof rawValue !== "object" || rawValue === null || Array.isArray(rawValue)) {
+        return { ok: false, error: "Please upload a file" };
+      }
+      const parsed = uploadedFileAnswerSchema.safeParse(rawValue);
+      if (!parsed.success) {
+        return { ok: false, error: "The uploaded file reference is invalid" };
+      }
+      const maxSizeMb = field.options.file?.maxSizeMb ?? 5;
+      if (parsed.data.sizeBytes > maxSizeMb * 1024 * 1024) {
+        return {
+          ok: false,
+          error: `File must be smaller than ${maxSizeMb} MB`,
+        };
+      }
+      return { ok: true, value: parsed.data };
     }
   }
 }

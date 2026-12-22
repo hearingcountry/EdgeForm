@@ -15,7 +15,14 @@ export interface StarterFormBlueprint {
   requireGoogleLogin: boolean;
   theme: FormTheme;
   settings: FormSettings;
-  fields: Array<Omit<FormField, "id" | "position">>;
+  /**
+   * Blueprint fields may omit `logic` and `pipeFrom`; the service fills in the
+   * defaults when the form is created.
+   */
+  fields: Array<
+    Omit<FormField, "id" | "position" | "logic" | "pipeFrom"> &
+      Partial<Pick<FormField, "logic" | "pipeFrom">>
+  >;
 }
 
 export function getStarterBlueprint(

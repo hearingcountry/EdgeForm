@@ -15,6 +15,14 @@ export interface WorkerBindings
   GOOGLE_CLIENT_SECRET?: string;
   APP_SECRET?: string;
   DEV_AUTH_BYPASS?: string;
+  /** Workers AI binding (optional; enables the built-in AI provider). */
+  AI?: Ai;
+  /** OpenAI-compatible API key used by the AI module when Workers AI is absent. */
+  OPENAI_API_KEY?: string;
+  /** Overrides the OpenAI-compatible base URL (defaults to api.openai.com/v1). */
+  OPENAI_BASE_URL?: string;
+  /** Resend API key used by the automation module for email notifications. */
+  RESEND_API_KEY?: string;
 }
 
 export interface SessionContext {

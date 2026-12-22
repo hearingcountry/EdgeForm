@@ -8,6 +8,10 @@ import { AuthModule } from "./modules/auth/auth.module";
 import { FormsModule } from "./modules/forms/forms.module";
 import { SubmissionsModule } from "./modules/submissions/submissions.module";
 import { PlayerModule } from "./modules/player/player.module";
+import { LogicModule } from "./modules/logic/logic.module";
+import { AiModule } from "./modules/ai/ai.module";
+import { UploadsModule } from "./modules/uploads/uploads.module";
+import { AutomationModule } from "./modules/automation/automation.module";
 import { HealthModule } from "./modules/health/health.module";
 import { NotFoundException } from "./common/exceptions/http.exception";
 
@@ -41,6 +45,10 @@ export function createAppModule() {
   api.route(FormsModule.basePath, FormsModule.register());
   api.route(SubmissionsModule.basePath, SubmissionsModule.register());
   api.route(PlayerModule.basePath, PlayerModule.register());
+  api.route(LogicModule.basePath, LogicModule.register());
+  api.route(AiModule.basePath, AiModule.register());
+  api.route(UploadsModule.basePath, UploadsModule.register());
+  api.route(AutomationModule.basePath, AutomationModule.register());
 
   api.notFound(() => {
     throw new NotFoundException("API endpoint not found.");

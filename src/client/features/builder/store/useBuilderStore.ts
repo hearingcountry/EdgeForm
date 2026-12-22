@@ -9,7 +9,7 @@ import type {
 import { createDefaultField } from "../components/field-type-meta";
 
 export type SelectedNode = "welcome" | "thank_you" | string;
-export type InspectorTab = "field" | "design" | "settings";
+export type InspectorTab = "field" | "design" | "settings" | "logic";
 
 const MAX_HISTORY = 30;
 
@@ -56,6 +56,8 @@ interface BuilderState {
 
   addField: (type: FieldType) => void;
   updateField: (fieldId: string, patch: Partial<FormField>) => void;
+  /** Replaces the whole question list, used when applying an AI draft. */
+  replaceFields: (fields: FormField[]) => void;
   duplicateField: (fieldId: string) => void;
   removeField: (fieldId: string) => { field: FormField; index: number } | null;
   restoreField: (field: FormField, index: number) => void;
@@ -207,6 +209,27 @@ export const useBuilderStore = create<BuilderState>((set) => ({
             field.id === fieldId ? { ...field, ...patch } : field
           ),
         },
+        fieldsDirty: true,
+      };
+    }),
+
+  replaceFields: (fields) =>
+    set((state) => {
+      if (!state.form) return state;
+      const normalized = fields.map((field, index) => ({
+        ...field,
+        id: field.id || crypto.randomUUID(),
+        position: index,
+      }));
+      return {
+        past: pushPast(state),
+        future: [],
+        form: {
+          ...state.form,
+          fields: normalized,
+        },
+        selectedNode: normalized[0]?.id ?? "welcome",
+        inspectorTab: "field",
         fieldsDirty: true,
       };
     }),

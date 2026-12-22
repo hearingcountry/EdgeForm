@@ -16,14 +16,19 @@ import type {
   FormTheme,
   LayoutMode,
 } from "@/shared/types";
+import type { FunnelEventType } from "@/shared/schemas/funnel.schema";
 import {
   validateDynamicAnswers,
   validateFieldAnswer,
 } from "@/shared/schemas/submission.schema";
+import { resolvePipedText } from "@/shared/schemas/logic-engine";
 import { api, ApiClientError } from "@/client/lib/api";
+import { funnelApi, getFunnelVisitorKey } from "@/client/lib/api-funnel";
 import { buildThemeStyleVars } from "@/client/lib/theme";
 import { cn, formatDateTime } from "@/client/lib/utils";
+import type { AnswerValue } from "@/shared/schemas/submission.schema";
 import { usePlayerStore } from "../store/usePlayerStore";
+import { useFormLogic } from "@/client/features/logic/hooks/useFormLogic";
 import { FieldRenderer } from "./field-renderer";
 import { Progress } from "@/client/components/ui/progress";
 import { Kbd } from "@/client/components/ui/kbd";
@@ -95,6 +100,7 @@ export function FormPlayer({
     goNext,
     goBack,
     jumpToStep,
+    syncStep,
     completeSubmission,
     reset,
   } = usePlayerStore();
@@ -106,6 +112,80 @@ export function FormPlayer({
   React.useEffect(() => {
     initForm(form.slug, showWelcome);
   }, [form.slug, showWelcome, initForm]);
+
+  const { hiddenFields, visibleFields, renderableFields, mergedAnswers } =
+    useFormLogic(form.fields, form.settings, answers);
+
+  const visibleTotal = visibleFields.length;
+  const questionCount = renderableFields.length;
+  const currentField = visibleFields[stepIndex];
+
+  // --- Funnel telemetry ---------------------------------------------------
+  // A per-tab visitor key drives "opened"/"started"/"abandoned" milestones so
+  // the owner can see where respondents drop off. All sends are best-effort and
+  // never block or fail the player.
+  const funnelVisitorKey = React.useMemo(
+    () => getFunnelVisitorKey(form.slug),
+    [form.slug]
+  );
+  const funnelTrackedRef = React.useRef({ opened: false, started: false });
+  const submittedRef = React.useRef(false);
+  const currentFieldIdRef = React.useRef<string | null>(null);
+
+  const trackFunnel = React.useCallback(
+    (event: FunnelEventType, fieldId?: string) => {
+      if (!funnelVisitorKey || form.isPreview || embedded) return;
+      void funnelApi
+        .track(form.slug, event, funnelVisitorKey, { fieldId })
+        .catch(() => {
+          // telemetry is best-effort
+        });
+    },
+    [embedded, form.isPreview, form.slug, funnelVisitorKey]
+  );
+
+  React.useEffect(() => {
+    if (funnelTrackedRef.current.opened) return;
+    if (form.isPreview || embedded) return;
+    funnelTrackedRef.current.opened = true;
+    trackFunnel("opened");
+  }, [embedded, form.isPreview, trackFunnel]);
+
+  const markStarted = React.useCallback(
+    (fieldId?: string) => {
+      if (funnelTrackedRef.current.started) return;
+      funnelTrackedRef.current.started = true;
+      trackFunnel("started", fieldId);
+    },
+    [trackFunnel]
+  );
+
+  React.useEffect(() => {
+    currentFieldIdRef.current = currentField?.id ?? null;
+  }, [currentField]);
+
+  // Abandon signal: fire once when the tab is hidden/closed before submitting.
+  React.useEffect(() => {
+    if (!funnelVisitorKey || form.isPreview || embedded) return;
+
+    const handleAbandon = () => {
+      if (submittedRef.current) return;
+      funnelApi.trackBeacon(form.slug, "abandoned", funnelVisitorKey, {
+        fieldId: currentFieldIdRef.current ?? undefined,
+      });
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "hidden") handleAbandon();
+    };
+
+    window.addEventListener("beforeunload", handleAbandon);
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      window.removeEventListener("beforeunload", handleAbandon);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [embedded, form.isPreview, form.slug, funnelVisitorKey]);
 
   React.useEffect(() => {
     if (
@@ -125,25 +205,38 @@ export function FormPlayer({
     }
   }, [form.id, form.isPreview, form.requireGoogleLogin, form.settings.publicLimitMode]);
 
-  const currentField = form.fields[stepIndex];
-  const totalFields = form.fields.length;
   const themeStyle = React.useMemo(
     () => buildThemeStyleVars(form.theme),
     [form.theme]
   );
 
+  // Keep the step index inside the currently-visible range when logic hides the
+  // question the respondent was on (e.g. a previous answer changed visibility).
+  React.useEffect(() => {
+    if (visibleTotal === 0) return;
+    if (stepIndex > visibleTotal - 1) {
+      syncStep(visibleTotal - 1);
+    }
+  }, [stepIndex, syncStep, visibleTotal]);
+
   const handleSubmit = React.useCallback(async () => {
-    const validation = validateDynamicAnswers(form.fields, answers);
+    const validation = validateDynamicAnswers(
+      visibleFields,
+      mergedAnswers
+    );
     if (!validation.valid) {
       setErrors(validation.errors);
-      const firstInvalidIndex = form.fields.findIndex(
+      const firstInvalidId = visibleFields.find(
         (f) => validation.errors[f.id]
+      )?.id;
+      const firstInvalidIndex = visibleFields.findIndex(
+        (f) => f.id === firstInvalidId
       );
       if (firstInvalidIndex >= 0) {
         if (form.layoutMode === "conversational") {
           jumpToStep(firstInvalidIndex);
         } else {
-          const invalidField = form.fields[firstInvalidIndex]!;
+          const invalidField = visibleFields[firstInvalidIndex]!;
           const targetEl =
             document.getElementById(`field-${invalidField.id}`) ??
             document.getElementById(`label-${invalidField.id}`);
@@ -157,6 +250,18 @@ export function FormPlayer({
       return;
     }
 
+    // Submit the raw answer values (server re-validates authoritatively).
+    // Include hidden fields so their computed values reach analytics/logic.
+    const submissionAnswers: Record<string, AnswerValue> = {};
+    for (const field of visibleFields) {
+      submissionAnswers[field.id] = (mergedAnswers[field.id] ??
+        null) as AnswerValue;
+    }
+    for (const field of hiddenFields) {
+      submissionAnswers[field.id] = (mergedAnswers[field.id] ??
+        null) as AnswerValue;
+    }
+
     if (form.isPreview || embedded) {
       completeSubmission(form.settings.thankYouScreen);
       toast.success("Preview submitted (not saved to database)");
@@ -165,7 +270,7 @@ export function FormPlayer({
 
     setSubmitting(true);
     try {
-      const result = await api.player.submit(form.slug, answers);
+      const result = await api.player.submit(form.slug, submissionAnswers);
       if (
         !form.requireGoogleLogin &&
         form.settings.publicLimitMode === "browser"
@@ -177,6 +282,8 @@ export function FormPlayer({
         }
       }
       completeSubmission(result.thankYouScreen);
+      submittedRef.current = true;
+      trackFunnel("submitted");
     } catch (err) {
       if (err instanceof ApiClientError) {
         const fieldErrors = err.details?.fieldErrors as
@@ -196,7 +303,6 @@ export function FormPlayer({
       setSubmitting(false);
     }
   }, [
-    answers,
     completeSubmission,
     embedded,
     form.fields,
@@ -207,31 +313,38 @@ export function FormPlayer({
     form.settings.publicLimitMode,
     form.settings.thankYouScreen,
     form.slug,
+    hiddenFields,
     jumpToStep,
+    mergedAnswers,
     onRefresh,
     setErrors,
+    trackFunnel,
+    visibleFields,
   ]);
 
   const handleStepNext = React.useCallback(() => {
     if (!currentField) return;
-    const result = validateFieldAnswer(currentField, answers[currentField.id]);
+    const result = validateFieldAnswer(
+      currentField,
+      mergedAnswers[currentField.id]
+    );
     if (!result.ok) {
       setFieldError(currentField.id, result.error);
       return;
     }
-    if (stepIndex >= totalFields - 1) {
+    if (stepIndex >= visibleTotal - 1) {
       void handleSubmit();
     } else {
-      goNext(totalFields);
+      goNext(visibleTotal);
     }
   }, [
-    answers,
     currentField,
     goNext,
     handleSubmit,
+    mergedAnswers,
     setFieldError,
     stepIndex,
-    totalFields,
+    visibleTotal,
   ]);
 
   // Welcome Screen Enter shortcut (Jakob's Law: press Enter to begin)
@@ -249,6 +362,7 @@ export function FormPlayer({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
+        markStarted(currentField?.id);
         startQuestions();
       }
     };
@@ -257,13 +371,30 @@ export function FormPlayer({
   }, [
     alreadySubmitted,
     browserAlreadySubmitted,
+    currentField,
     embedded,
     form.isClosed,
     form.requireGoogleLogin,
+    markStarted,
     respondent,
     screen,
     startQuestions,
   ]);
+
+  // Fallback "started" signal: in classic mode (no welcome screen) the first
+  // answered question marks the session as started.
+  React.useEffect(() => {
+    if (funnelTrackedRef.current.started) return;
+    if (screen !== "questions") return;
+    const hasAnswer = Object.values(mergedAnswers).some(
+      (value) =>
+        value !== undefined &&
+        value !== null &&
+        value !== "" &&
+        !(Array.isArray(value) && value.length === 0)
+    );
+    if (hasAnswer) markStarted(currentField?.id);
+  }, [currentField, markStarted, mergedAnswers, screen]);
 
   // Conversational keyboard shortcuts (instant, no animation delay on keyboard input)
   React.useEffect(() => {
@@ -354,8 +485,8 @@ export function FormPlayer({
     setAnswer,
   ]);
 
-  const answeredCount = form.fields.filter((f) => {
-    const v = answers[f.id];
+  const answeredCount = visibleFields.filter((f) => {
+    const v = mergedAnswers[f.id];
     return (
       v !== undefined &&
       v !== null &&
@@ -365,13 +496,13 @@ export function FormPlayer({
   }).length;
 
   const progressPercent =
-    totalFields === 0
+    visibleTotal === 0
       ? 100
       : form.layoutMode === "conversational"
-        ? ((stepIndex + 1) / totalFields) * 100
-        : (answeredCount / totalFields) * 100;
+        ? ((stepIndex + 1) / visibleTotal) * 100
+        : (answeredCount / visibleTotal) * 100;
 
-  const estimatedMinutes = Math.max(1, Math.ceil(totalFields * 0.4));
+  const estimatedMinutes = Math.max(1, Math.ceil(questionCount * 0.4));
 
   const themedButtonStyle: React.CSSProperties = {
     backgroundColor: "var(--form-primary)",
@@ -413,11 +544,11 @@ export function FormPlayer({
                 barColor="var(--form-primary)"
                 className="h-1.5 bg-current/10"
               />
-              {totalFields > 0 && (
+              {visibleTotal > 0 && (
                 <span className="shrink-0 font-mono text-xs tabular-nums opacity-65">
                   {form.layoutMode === "conversational"
-                    ? `${stepIndex + 1}/${totalFields}`
-                    : `${answeredCount}/${totalFields} answered`}
+                    ? `${stepIndex + 1}/${visibleTotal}`
+                    : `${answeredCount}/${visibleTotal} answered`}
                 </span>
               )}
             </div>
@@ -586,8 +717,8 @@ export function FormPlayer({
               <span className="inline-flex items-center gap-1.5">
                 <HugeiconsIcon icon={Clock01Icon} className="size-3.5" />
                 <span>
-                  {totalFields} {totalFields === 1 ? "question" : "questions"} ·
-                  ~{estimatedMinutes} min
+                  {questionCount} {questionCount === 1 ? "question" : "questions"}{" "}
+                  · ~{estimatedMinutes} min
                 </span>
               </span>
               {form.requireGoogleLogin && (
@@ -657,7 +788,10 @@ export function FormPlayer({
                 <>
                   <button
                     type="button"
-                    onClick={startQuestions}
+                    onClick={() => {
+                      markStarted(currentField?.id);
+                      startQuestions();
+                    }}
                     style={themedButtonStyle}
                     className="inline-flex h-11 items-center gap-2 px-6 text-sm font-semibold shadow-sm transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97]"
                   >
@@ -676,7 +810,7 @@ export function FormPlayer({
           </div>
         ) : form.layoutMode === "conversational" ? (
           /* Conversational Mode (1 question per screen) */
-          totalFields === 0 ? (
+          visibleTotal === 0 ? (
             <p className="text-sm opacity-70">
               This form doesn&apos;t have any questions yet.
             </p>
@@ -701,10 +835,10 @@ export function FormPlayer({
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 text-xs font-medium opacity-60">
                     <span className="font-mono tabular-nums">
-                      {stepIndex + 1} / {totalFields}
+                      {stepIndex + 1} / {visibleTotal}
                     </span>
-                    {currentField.isRequired && (
-                      <span className="text-destructive">Required</span>
+                    {currentField.effectiveRequired && (
+                      <span className="text-destructive">Wajib</span>
                     )}
                   </div>
                   <label
@@ -713,11 +847,19 @@ export function FormPlayer({
                     style={{ fontFamily: "var(--form-heading-font)" }}
                     className="block text-2xl font-semibold tracking-[-0.015em] sm:text-3xl"
                   >
-                    {currentField.label}
+                    {resolvePipedText(
+                      currentField.label,
+                      form.fields,
+                      mergedAnswers
+                    )}
                   </label>
                   {currentField.description && (
                     <p className="text-sm leading-relaxed opacity-75">
-                      {currentField.description}
+                      {resolvePipedText(
+                        currentField.description,
+                        form.fields,
+                        mergedAnswers
+                      )}
                     </p>
                   )}
                 </div>
@@ -751,7 +893,7 @@ export function FormPlayer({
                       className="inline-flex h-11 items-center gap-2 px-5 text-sm font-semibold shadow-sm transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:opacity-60"
                     >
                       <span>
-                        {stepIndex >= totalFields - 1
+                        {stepIndex >= visibleTotal - 1
                           ? submitting
                             ? "Submitting..."
                             : "Submit"
@@ -783,7 +925,7 @@ export function FormPlayer({
                     <button
                       type="button"
                       onClick={handleStepNext}
-                      disabled={stepIndex >= totalFields - 1}
+                      disabled={stepIndex >= visibleTotal - 1}
                       aria-label="Next question"
                       className="flex size-9 items-center justify-center rounded-lg border border-current/15 opacity-75 transition-opacity hover:opacity-100 disabled:opacity-25"
                     >
@@ -826,7 +968,7 @@ export function FormPlayer({
             </div>
 
             <div className="space-y-7">
-              {form.fields.map((field, index) => (
+              {visibleFields.map((field, index) => (
                 <div key={field.id} className="space-y-2.5">
                   <div className="space-y-1">
                     <label
@@ -837,14 +979,18 @@ export function FormPlayer({
                       <span className="mr-2 font-mono text-xs opacity-50">
                         {index + 1}.
                       </span>
-                      {field.label}
-                      {field.isRequired && (
+                      {resolvePipedText(field.label, form.fields, mergedAnswers)}
+                      {field.effectiveRequired && (
                         <span className="ml-1 text-destructive">*</span>
                       )}
                     </label>
                     {field.description && (
                       <p className="text-xs leading-relaxed opacity-70">
-                        {field.description}
+                        {resolvePipedText(
+                          field.description,
+                          form.fields,
+                          mergedAnswers
+                        )}
                       </p>
                     )}
                   </div>

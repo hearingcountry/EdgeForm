@@ -65,7 +65,7 @@ const DEPLOY_STEPS = [
   },
   {
     num: "2",
-    title: "Apply schema and 1:1 safeguards",
+    title: "Apply schema and entry safeguards",
     detail:
       "Creates tables for forms, questions, responses, and unique one-entry-per-account rules.",
   },
@@ -78,6 +78,10 @@ const DEPLOY_STEPS = [
 ] as const;
 
 const FAQ_ITEMS = [
+  {
+    q: "How is EdgeForm different from Google Forms and Typeform?",
+    a: "EdgeForm gives you both styles in one builder: a classic single page or one question at a time. You control the colors, fonts, logo, and cover, and responses live in your own Cloudflare database with no response cap set by EdgeForm. EdgeForm is an independent project and is not affiliated with Google or Typeform.",
+  },
   {
     q: "How does one response per Google account work?",
     a: "When you turn on Google sign-in for a form, respondents confirm their account before submitting. EdgeForm verifies their email on the server and enforces a unique database rule per form, so refreshing or double-submitting never creates duplicate rows.",
@@ -369,8 +373,8 @@ function LandingPage() {
                   <BrandLogo />
                 </a>
                 <p className="mt-3 text-[14px] leading-relaxed text-[var(--ef-muted)]">
-                  Open-source interactive form &amp; survey builder hosted on
-                  your own Cloudflare account.
+                  The next step after Google Forms and Typeform, open source
+                  and hosted on your own Cloudflare account.
                 </p>
               </div>
 
@@ -401,7 +405,7 @@ function LandingPage() {
                         href="#fairness"
                         className="transition-colors hover-fine:text-[var(--ef-ink)]"
                       >
-                        Google 1:1
+                        Fair entries
                       </a>
                     </li>
                     <li>
@@ -422,7 +426,7 @@ function LandingPage() {
                   <ul className="mt-3 space-y-2 text-[var(--ef-muted)]">
                     <li>Conversational &amp; classic</li>
                     <li>Custom form themes</li>
-                    <li>Completion funnels</li>
+                    <li>Response charts</li>
                     <li>Safe CSV &amp; JSON export</li>
                   </ul>
                 </div>
@@ -472,7 +476,7 @@ function LandingPage() {
             </div>
 
             <div className="mt-8 flex flex-col justify-between gap-2 border-t border-[var(--ef-border)] pt-6 text-[12.5px] text-[var(--ef-muted)] sm:flex-row sm:items-center">
-              <p>EdgeForm is open-source under the MIT License.</p>
+              <p>EdgeForm is open-source under the MIT License. Not affiliated with Google or Typeform.</p>
               <p>Your forms, your responses, your Cloudflare account.</p>
             </div>
           </div>

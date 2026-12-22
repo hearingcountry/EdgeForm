@@ -39,7 +39,7 @@ const FUNNEL_DATA: Record<
       { id: "open", label: "Link opened", count: 420, pct: 100, topH: 132, botH: 102 },
       { id: "start", label: "Started", count: 311, pct: 74, topH: 102, botH: 82 },
       { id: "done", label: "Completed", count: 256, pct: 61, topH: 82, botH: 72 },
-      { id: "verified", label: "Verified 1:1", count: 244, pct: 58, topH: 72, botH: 64 },
+      { id: "verified", label: "Verified", count: 244, pct: 58, topH: 72, botH: 64 },
     ],
   },
   "30d": {
@@ -49,7 +49,7 @@ const FUNNEL_DATA: Record<
       { id: "open", label: "Link opened", count: 1640, pct: 100, topH: 132, botH: 108 },
       { id: "start", label: "Started", count: 1295, pct: 79, topH: 108, botH: 88 },
       { id: "done", label: "Completed", count: 1082, pct: 66, topH: 88, botH: 76 },
-      { id: "verified", label: "Verified 1:1", count: 1033, pct: 63, topH: 76, botH: 68 },
+      { id: "verified", label: "Verified", count: 1033, pct: 63, topH: 76, botH: 68 },
     ],
   },
   all: {
@@ -59,7 +59,7 @@ const FUNNEL_DATA: Record<
       { id: "open", label: "Link opened", count: 5280, pct: 100, topH: 132, botH: 112 },
       { id: "start", label: "Started", count: 4329, pct: 82, topH: 112, botH: 92 },
       { id: "done", label: "Completed", count: 3696, pct: 70, topH: 92, botH: 80 },
-      { id: "verified", label: "Verified 1:1", count: 3537, pct: 67, topH: 80, botH: 72 },
+      { id: "verified", label: "Verified", count: 3537, pct: 67, topH: 80, botH: 72 },
     ],
   },
 };
@@ -228,7 +228,7 @@ export function AnalyticsBento({ accent }: AnalyticsBentoProps) {
             </h2>
           </div>
           <p className="max-w-[44ch] text-[15px] leading-[1.6] text-[var(--ef-muted)]">
-            Track drop-off funnels, daily answer velocity, and verified 1:1
+            Track daily answer velocity, question breakdowns, and verified
             entries in one workspace — then export clean CSV or JSON in one
             click.
           </p>
@@ -550,7 +550,7 @@ export function AnalyticsBento({ accent }: AnalyticsBentoProps) {
                         : "text-[var(--ef-faint)]"
                     )}
                   />
-                  <span>Google 1:1</span>
+                  <span>Entry guard</span>
                   <span
                     className={cn(
                       "rounded-md px-1.5 py-0.5 text-[11px] font-semibold",
@@ -646,7 +646,7 @@ export function AnalyticsBento({ accent }: AnalyticsBentoProps) {
                                   icon={CheckmarkCircle02Icon}
                                   className="size-3.5"
                                 />
-                                Verified 1:1
+                                Verified
                               </span>
                             )}
                             {row.status === "blocked" && (
@@ -675,11 +675,11 @@ export function AnalyticsBento({ accent }: AnalyticsBentoProps) {
           <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-4">
             <div>
               <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--ef-ink)]">
-                One Google account, one fair response
+                One person, one fair response
               </h3>
               <p className="mt-0.5 text-[14px] text-[var(--ef-muted)]">
-                Enforced directly inside Cloudflare D1 — toggle Google 1:1 off
-                above and click{" "}
+                Checked by Google account in your own database. Turn the entry
+                guard off above and click{" "}
                 <strong className="font-medium text-[var(--ef-ink)]">
                   Simulate repeat entry
                 </strong>{" "}

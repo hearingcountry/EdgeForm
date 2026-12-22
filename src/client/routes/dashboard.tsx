@@ -382,7 +382,7 @@ function DashboardPage() {
                 </span>
               </div>
               <p className="text-[14px] text-muted-foreground">
-                Build interactive forms, keep entries verified 1:1, and read
+                Build interactive forms, keep entries verified, and read
                 live response trends in one bright workspace.
               </p>
             </div>
@@ -812,7 +812,7 @@ function DashboardPage() {
                                         icon={Shield01Icon}
                                         className="size-3"
                                       />
-                                      1:1 Google
+                                      Verified
                                     </span>
                                   )}
                                 </div>
@@ -1010,7 +1010,7 @@ function DashboardPage() {
                                       </Badge>
                                       {form.requireGoogleLogin && (
                                         <span className="rounded-md bg-[#f3ecff] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#7c3aed] dark:bg-violet-500/18 dark:text-violet-300">
-                                          1:1
+                                          Verified
                                         </span>
                                       )}
                                     </div>
