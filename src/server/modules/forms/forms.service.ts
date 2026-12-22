@@ -285,9 +285,9 @@ export class FormsService {
     return this.getOwnerFormDetail(ownerId, newId);
   }
 
-  async deleteForm(ownerId: string, formId: string): Promise<void> {
+  async deleteForm(ownerId: string, formId: string): Promise<string[]> {
     await this.assertOwnedForm(ownerId, formId);
-    await this.formsRepo.deleteForm(formId);
+    return this.formsRepo.deleteForm(formId);
   }
 
   async assertOwnedForm(ownerId: string, formId: string): Promise<FormRow> {

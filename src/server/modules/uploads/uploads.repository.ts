@@ -7,6 +7,8 @@ import type {
 } from "../../database";
 import { fields, fileUploads, forms } from "../../database";
 
+export const UPLOAD_OBJECT_PREFIX = "uploads/";
+
 /**
  * Data access for respondent file uploads. Only needs read access to `forms`
  * and `fields` (to validate accept/size) plus full access to `file_uploads`.

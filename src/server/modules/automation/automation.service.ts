@@ -152,6 +152,7 @@ export class AutomationService {
 
     const payload = buildWebhookPayload({
       event: dummyEvent,
+      eventName: config.events[0],
       fieldLabels: { sample_field: "Sample question" },
       now,
     });
@@ -184,44 +185,47 @@ export class AutomationService {
   }
 
   /**
-   * Event-bus handler for outbound webhooks. Never throws: every failure is
-   * recorded in `automation_deliveries` so a broken endpoint cannot break the
-   * submission flow.
+   * A persisted submission completes the funnel. Deliver one webhook per
+   * selected event even when browser funnel telemetry is unavailable.
    */
   async deliverWebhook(event: SubmissionCreatedEvent): Promise<void> {
     const config = parseWebhookConfig(event.form.webhookJson);
-    if (!config.enabled) return;
-    if (!config.events.includes("submission.created")) return;
     const url = config.url.trim();
-    if (!url) return;
+    if (!config.enabled || !url || config.events.length === 0) return;
 
     const now = Date.now();
     const fieldLabels = await this.repo.getFieldLabels(event.formId);
-    const payload = buildWebhookPayload({ event, fieldLabels, now });
-    const body = JSON.stringify(payload);
-    const headers = await buildWebhookHeaders(config, body);
+    const deliveries = await Promise.allSettled(
+      Array.from(new Set(config.events), async (eventName) => {
+        const payload = buildWebhookPayload({ event, eventName, fieldLabels, now });
+        const body = JSON.stringify(payload);
+        const headers = await buildWebhookHeaders(config, body);
+        const result = await postWebhookWithRetry({
+          url,
+          body,
+          headers,
+          timeoutMs: config.timeoutMs,
+        });
 
-    const result = await postWebhookWithRetry({
-      url,
-      body,
-      headers,
-      timeoutMs: config.timeoutMs,
-    });
-
-    await this.repo.recordDelivery({
-      id: crypto.randomUUID(),
-      formId: event.formId,
-      submissionId: event.submissionId,
-      channel: "webhook",
-      event: "submission.created",
-      target: url,
-      status: result.ok ? "delivered" : "failed",
-      statusCode: result.statusCode,
-      error: result.error,
-      attempts: result.attempts,
-      createdAt: now,
-      deliveredAt: result.ok ? Date.now() : null,
-    });
+        await this.repo.recordDelivery({
+          id: crypto.randomUUID(),
+          formId: event.formId,
+          submissionId: event.submissionId,
+          channel: "webhook",
+          event: eventName,
+          target: url,
+          status: result.ok ? "delivered" : "failed",
+          statusCode: result.statusCode,
+          error: result.error,
+          attempts: result.attempts,
+          createdAt: now,
+          deliveredAt: result.ok ? Date.now() : null,
+        });
+      })
+    );
+    for (const delivery of deliveries) {
+      if (delivery.status === "rejected") throw delivery.reason;
+    }
   }
 
   /**

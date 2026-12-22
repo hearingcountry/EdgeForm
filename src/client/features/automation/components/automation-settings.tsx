@@ -37,7 +37,7 @@ interface AutomationSettingsProps {
 
 const WEBHOOK_EVENT_OPTIONS: Array<{ value: WebhookEvent; label: string }> = [
   { value: "submission.created", label: "Saat ada respons baru" },
-  { value: "funnel.completed", label: "Saat corong selesai" },
+  { value: "funnel.completed", label: "Saat responden menyelesaikan form" },
 ];
 
 /**
@@ -174,6 +174,10 @@ export function AutomationSettings({ formId }: AutomationSettingsProps) {
 
           <div className="space-y-2">
             <Label>Event yang dikirim</Label>
+            <p className="text-[11px] text-muted-foreground">
+              EdgeForm mengirim satu webhook untuk tiap event yang dipilih
+              setelah respons tersimpan.
+            </p>
             {WEBHOOK_EVENT_OPTIONS.map((option) => {
               const checked = webhook.events.includes(option.value);
               return (

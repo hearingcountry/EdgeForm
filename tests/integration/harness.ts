@@ -37,7 +37,10 @@ function readMigrations(): Array<{ name: string; queries: string[] }> {
   }));
 }
 
-export async function createHarness(label = "edgeform"): Promise<TestHarness> {
+export async function createHarness(
+  label = "edgeform",
+  envOverrides: Record<string, unknown> = {}
+): Promise<TestHarness> {
   const db = createTestD1Database(readMigrations(), label);
   const cookies = new Map<string, string>();
 
@@ -50,6 +53,7 @@ export async function createHarness(label = "edgeform"): Promise<TestHarness> {
     DEV_AUTH_BYPASS: "true",
     GOOGLE_CLIENT_ID: "",
     GOOGLE_CLIENT_SECRET: "",
+    ...envOverrides,
   };
 
   // The Worker is imported lazily so each test file gets a fresh module graph.
@@ -74,13 +78,17 @@ export async function createHarness(label = "edgeform"): Promise<TestHarness> {
         body: init?.body as BodyInit | undefined,
       });
 
+      const backgroundTasks: Promise<unknown>[] = [];
       const ctx = {
-        waitUntil: () => {},
+        waitUntil: (task: Promise<unknown>) => {
+          backgroundTasks.push(task);
+        },
         passThroughOnException: () => {},
         props: {},
       };
 
       const response = await worker.fetch(request, env as never, ctx as never);
+      await Promise.all(backgroundTasks);
 
       const setCookie = response.headers.get("set-cookie");
       if (setCookie) {

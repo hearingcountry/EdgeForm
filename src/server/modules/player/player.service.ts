@@ -18,7 +18,8 @@ import {
   type AnswerValue,
 } from "@/shared/schemas/submission.schema";
 import type { SubmissionCreatedEvent } from "../../common/events/automation-bus";
-import { collectUploadIds } from "../uploads/uploads.service";
+import { resolveSubmittableFields } from "../logic/logic.rules";
+import { extractUploadId } from "../uploads/uploads.service";
 import type { FormField, FormSettings, FormTheme, LayoutMode } from "@/shared/schemas/form.schema";
 import type { User } from "@/shared/schemas/auth.schema";
 
@@ -219,7 +220,12 @@ export class PlayerService {
     const fieldRows = await this.formsRepo.getActiveFields(formRow.id);
     const activeFields = fieldRows.map(mapFieldRow);
 
-    const validation = validateDynamicAnswers(activeFields, input.answers);
+    const { visibleFields, hiddenFields, answers } = resolveSubmittableFields(
+      activeFields,
+      settings,
+      input.answers
+    );
+    const validation = validateDynamicAnswers([...visibleFields, ...hiddenFields], answers);
     if (!validation.valid) {
       throw new BadRequestException("Please fix the highlighted answers.", {
         fieldErrors: validation.errors,
@@ -228,7 +234,10 @@ export class PlayerService {
 
     // Verify every referenced upload actually belongs to this form and has not
     // already been consumed by another submission (prevents forged references).
-    const uploadIds = collectUploadIds(input.answers);
+    const uploadIds = Object.values(validation.normalized).flatMap(({ type, value }) => {
+      const id = type === "file_upload" ? extractUploadId(value) : null;
+      return id ? [id] : [];
+    });
     if (uploadIds.length > 0) {
       const ownedIds = await this.submissionsRepo.findOwnedUnlinkedUploadIds(
         formRow.id,

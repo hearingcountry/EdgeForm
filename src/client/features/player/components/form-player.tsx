@@ -26,7 +26,6 @@ import { api, ApiClientError } from "@/client/lib/api";
 import { funnelApi, getFunnelVisitorKey } from "@/client/lib/api-funnel";
 import { buildThemeStyleVars } from "@/client/lib/theme";
 import { cn, formatDateTime } from "@/client/lib/utils";
-import type { AnswerValue } from "@/shared/schemas/submission.schema";
 import { usePlayerStore } from "../store/usePlayerStore";
 import { useFormLogic } from "@/client/features/logic/hooks/useFormLogic";
 import { FieldRenderer } from "./field-renderer";
@@ -86,6 +85,7 @@ export function FormPlayer({
     React.useState(false);
 
   const {
+    formSlug,
     screen,
     stepIndex,
     direction,
@@ -113,7 +113,7 @@ export function FormPlayer({
     initForm(form.slug, showWelcome);
   }, [form.slug, showWelcome, initForm]);
 
-  const { hiddenFields, visibleFields, renderableFields, mergedAnswers } =
+  const { visibleFields, renderableFields, mergedAnswers } =
     useFormLogic(form.fields, form.settings, answers);
 
   const visibleTotal = visibleFields.length;
@@ -129,6 +129,7 @@ export function FormPlayer({
     [form.slug]
   );
   const funnelTrackedRef = React.useRef({ opened: false, started: false });
+  const funnelFieldsRef = React.useRef(new Set<string>());
   const submittedRef = React.useRef(false);
   const currentFieldIdRef = React.useRef<string | null>(null);
 
@@ -153,7 +154,12 @@ export function FormPlayer({
 
   const markStarted = React.useCallback(
     (fieldId?: string) => {
-      if (funnelTrackedRef.current.started) return;
+      if (fieldId) {
+        if (funnelFieldsRef.current.has(fieldId)) return;
+        funnelFieldsRef.current.add(fieldId);
+      } else if (funnelTrackedRef.current.started) {
+        return;
+      }
       funnelTrackedRef.current.started = true;
       trackFunnel("started", fieldId);
     },
@@ -250,18 +256,6 @@ export function FormPlayer({
       return;
     }
 
-    // Submit the raw answer values (server re-validates authoritatively).
-    // Include hidden fields so their computed values reach analytics/logic.
-    const submissionAnswers: Record<string, AnswerValue> = {};
-    for (const field of visibleFields) {
-      submissionAnswers[field.id] = (mergedAnswers[field.id] ??
-        null) as AnswerValue;
-    }
-    for (const field of hiddenFields) {
-      submissionAnswers[field.id] = (mergedAnswers[field.id] ??
-        null) as AnswerValue;
-    }
-
     if (form.isPreview || embedded) {
       completeSubmission(form.settings.thankYouScreen);
       toast.success("Preview submitted (not saved to database)");
@@ -270,7 +264,9 @@ export function FormPlayer({
 
     setSubmitting(true);
     try {
-      const result = await api.player.submit(form.slug, submissionAnswers);
+      // Use the same answer snapshot as the on-screen conditions. The server
+      // stores only visible answers and configured hidden values.
+      const result = await api.player.submit(form.slug, mergedAnswers);
       if (
         !form.requireGoogleLogin &&
         form.settings.publicLimitMode === "browser"
@@ -313,7 +309,6 @@ export function FormPlayer({
     form.settings.publicLimitMode,
     form.settings.thankYouScreen,
     form.slug,
-    hiddenFields,
     jumpToStep,
     mergedAnswers,
     onRefresh,
@@ -381,20 +376,45 @@ export function FormPlayer({
     startQuestions,
   ]);
 
-  // Fallback "started" signal: in classic mode (no welcome screen) the first
-  // answered question marks the session as started.
+  // Record each reached conversation step and each answered classic field.
+  // Without a welcome screen, the first visible answer starts the session.
   React.useEffect(() => {
-    if (funnelTrackedRef.current.started) return;
-    if (screen !== "questions") return;
-    const hasAnswer = Object.values(mergedAnswers).some(
-      (value) =>
+    if (
+      formSlug !== form.slug ||
+      screen !== "questions" ||
+      form.isClosed ||
+      alreadySubmitted ||
+      browserAlreadySubmitted
+    ) return;
+
+    for (const field of visibleFields) {
+      const value = answers[field.id];
+      if (
         value !== undefined &&
         value !== null &&
         value !== "" &&
         !(Array.isArray(value) && value.length === 0)
-    );
-    if (hasAnswer) markStarted(currentField?.id);
-  }, [currentField, markStarted, mergedAnswers, screen]);
+      ) {
+        markStarted(field.id);
+      }
+    }
+
+    if (form.layoutMode === "conversational" && funnelTrackedRef.current.started) {
+      markStarted(currentField?.id);
+    }
+  }, [
+    alreadySubmitted,
+    answers,
+    browserAlreadySubmitted,
+    currentField,
+    form.isClosed,
+    form.layoutMode,
+    form.slug,
+    formSlug,
+    markStarted,
+    screen,
+    visibleFields,
+  ]);
 
   // Conversational keyboard shortcuts (instant, no animation delay on keyboard input)
   React.useEffect(() => {
@@ -865,6 +885,8 @@ export function FormPlayer({
                 </div>
 
                 <FieldRenderer
+                  formId={form.id}
+                  isPreview={form.isPreview || embedded}
                   field={currentField}
                   value={answers[currentField.id]}
                   error={errors[currentField.id]}
@@ -996,6 +1018,8 @@ export function FormPlayer({
                   </div>
 
                   <FieldRenderer
+                    formId={form.id}
+                    isPreview={form.isPreview || embedded}
                     field={field}
                     value={answers[field.id]}
                     error={errors[field.id]}

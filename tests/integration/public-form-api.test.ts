@@ -42,6 +42,18 @@ describe("Public form API", () => {
     expect(res.body?.form?.title).toBe("Form Integrasi");
     expect(res.body?.form?.status).toBe("draft");
     expect(res.body?.form?.slug).toBeTruthy();
+
+    const funnelPath = `/api/forms/${res.body.form.id}/funnel`;
+    const anonymous = await harness.fetch(funnelPath);
+    expect(anonymous.status).toBe(401);
+
+    const funnel = await harness.fetch(funnelPath, { cookie: adminCookie });
+    expect(funnel.status).toBe(200);
+    expect(funnel.body).toMatchObject({
+      opened: 0,
+      started: 0,
+      completed: 0,
+    });
   });
 
   it("publishes a form and accepts a public submission", async () => {

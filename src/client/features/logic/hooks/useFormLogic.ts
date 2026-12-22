@@ -1,9 +1,12 @@
 import * as React from "react";
 import {
-  resolvePipedText,
+  pickActiveAnswers,
+  resolveHiddenValues,
   resolveVisibleFields,
 } from "@/shared/schemas/logic-engine";
 import type { AnswerValue, FormField, FormSettings } from "@/shared/types";
+
+export { slugifyFieldLabel } from "@/shared/schemas/logic-engine";
 
 /**
  * Runtime helper for conditional logic, answer piping and hidden fields.
@@ -31,27 +34,6 @@ export interface FormLogicResult {
   mergedAnswers: Record<string, AnswerValue>;
 }
 
-/** Turns a human label into a URL-friendly slug (`Nama Lengkap` -> `nama-lengkap`). */
-export function slugifyFieldLabel(label: string): string {
-  return label
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
-
-function answerToString(value: unknown): string {
-  if (value === undefined || value === null) return "";
-  if (Array.isArray(value)) return value.map((item) => String(item)).join(", ");
-  if (typeof value === "object") {
-    try {
-      return JSON.stringify(value);
-    } catch {
-      return "";
-    }
-  }
-  return String(value);
-}
-
 /** Reads the current URL query string, tolerating non-browser environments. */
 export function readUrlQueryParams(search?: string): URLSearchParams {
   if (typeof search === "string") return new URLSearchParams(search);
@@ -73,31 +55,9 @@ export function computeHiddenValues(
   answers: Record<string, AnswerValue>,
   search?: string
 ): Record<string, AnswerValue> {
-  if (hiddenFields.length === 0) return {};
-  const params = readUrlQueryParams(search);
-  const result: Record<string, AnswerValue> = {};
-
-  for (const field of hiddenFields) {
-    const fromUrl =
-      params.get(field.id) ?? params.get(slugifyFieldLabel(field.label));
-    let value: string =
-      fromUrl ?? settings.hiddenDefaults[field.id] ?? "";
-
-    if (field.pipeFrom) {
-      const piped = answerToString(
-        answers[field.pipeFrom] ?? result[field.pipeFrom]
-      );
-      if (piped) value = piped;
-    }
-
-    if (value.includes("{")) {
-      value = resolvePipedText(value, allFields, answers);
-    }
-
-    result[field.id] = value;
-  }
-
-  return result;
+  return resolveHiddenValues(hiddenFields, settings, allFields, answers, {
+    query: readUrlQueryParams(search),
+  });
 }
 
 /** Pure computation shared by the hook and tests. */
@@ -113,15 +73,16 @@ export function computeFormLogic(
     (field) => !hiddenFieldIds.has(field.id)
   );
 
+  const activeAnswers = pickActiveAnswers(fields, answers);
   const hiddenValues = computeHiddenValues(
     hiddenFields,
     settings,
     fields,
-    answers,
+    activeAnswers,
     search
   );
   const mergedAnswers: Record<string, AnswerValue> = {
-    ...answers,
+    ...activeAnswers,
     ...hiddenValues,
   };
 
@@ -141,8 +102,9 @@ export function useFormLogic(
   settings: FormSettings,
   answers: Record<string, AnswerValue>
 ): FormLogicResult {
+  const search = typeof window === "undefined" ? "" : window.location.search;
   return React.useMemo(
-    () => computeFormLogic(fields, settings, answers),
-    [fields, settings, answers]
+    () => computeFormLogic(fields, settings, answers, search),
+    [fields, settings, answers, search]
   );
 }

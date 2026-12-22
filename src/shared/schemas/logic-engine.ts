@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { FormField, LogicCondition } from "./form.schema";
+import type { FormField, FormSettings, LogicCondition } from "./form.schema";
+import type { AnswerValue } from "./submission.schema";
 
 /**
  * A file attached to a `file_upload` question. The binary lives in object
@@ -70,7 +71,9 @@ export function evaluateCondition(
   condition: LogicCondition,
   answers: Record<string, unknown>
 ): boolean {
-  const raw = answers[condition.sourceFieldId];
+  const raw = Object.hasOwn(answers, condition.sourceFieldId)
+    ? answers[condition.sourceFieldId]
+    : undefined;
   const isEmpty =
     raw === undefined ||
     raw === null ||
@@ -175,13 +178,103 @@ export function resolvePipedText(
   fields: FormField[],
   answers: Record<string, unknown>
 ): string {
-  if (!template.includes("{")) return template;
-  return template.replace(/\{([a-zA-Z0-9_-]{1,64})\}/g, (match, fieldId) => {
-    const field = fields.find((f) => f.id === fieldId);
-    if (!field) return match;
-    const value = answers[fieldId];
-    if (value === undefined || value === null) return "";
-    if (Array.isArray(value)) return value.map((v) => String(v)).join(", ");
-    return String(value);
-  });
+  return replaceAnswerPlaceholders(template, (fieldId) =>
+    fields.some((field) => field.id === fieldId)
+      ? formatPipedAnswer(Object.hasOwn(answers, fieldId) ? answers[fieldId] : undefined)
+      : undefined
+  );
+}
+
+function replaceAnswerPlaceholders(
+  template: string,
+  readAnswer: (fieldId: string) => string | undefined
+): string {
+  return template.replace(/\{([a-zA-Z0-9_-]{1,64})\}/g, (match, fieldId) =>
+    readAnswer(fieldId) ?? match
+  );
+}
+
+function formatPipedAnswer(value: unknown): string {
+  if (value === undefined || value === null) return "";
+  if (Array.isArray(value)) return value.map((item) => String(item)).join(", ");
+  if (typeof value === "object") {
+    try {
+      return JSON.stringify(value) ?? "";
+    } catch {
+      return "";
+    }
+  }
+  return String(value);
+}
+
+/** Turns a form-field label into its optional URL parameter alias. */
+export function slugifyFieldLabel(label: string): string {
+  return label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/** Keeps draft answers for fields present in the current form version. */
+export function pickActiveAnswers(
+  fields: FormField[],
+  answers: Record<string, AnswerValue>
+): Record<string, AnswerValue> {
+  const fieldIds = new Set(fields.map((field) => field.id));
+  return Object.fromEntries(
+    Object.entries(answers).filter(([fieldId]) => fieldIds.has(fieldId))
+  );
+}
+
+/**
+ * Resolves hidden values independently of display order. A submitted hidden
+ * value is already rendered by the browser, so it is used verbatim. When a
+ * value is absent, evaluate its default and piping against the answer snapshot.
+ */
+export function resolveHiddenValues(
+  hiddenFields: FormField[],
+  settings: Pick<FormSettings, "hiddenDefaults">,
+  allFields: FormField[],
+  answers: Record<string, AnswerValue>,
+  source: { query: URLSearchParams } | { submitted: true }
+): Record<string, AnswerValue> {
+  const fieldsById = new Map(allFields.map((field) => [field.id, field]));
+  const hiddenIds = new Set(hiddenFields.map((field) => field.id));
+  const resolved = new Map<string, AnswerValue>();
+  const resolving = new Set<string>();
+
+  function readValue(field: FormField): AnswerValue | undefined {
+    const supplied = Object.hasOwn(answers, field.id)
+      ? answers[field.id]
+      : undefined;
+    if (!hiddenIds.has(field.id)) return supplied;
+    if ("submitted" in source && supplied !== undefined) return supplied;
+    if (resolved.has(field.id)) return resolved.get(field.id);
+    if (resolving.has(field.id)) return "";
+
+    resolving.add(field.id);
+    const fromUrl = "query" in source
+      ? source.query.get(field.id) ?? source.query.get(slugifyFieldLabel(field.label))
+      : null;
+    const fallback = Object.hasOwn(settings.hiddenDefaults, field.id)
+      ? settings.hiddenDefaults[field.id]
+      : "";
+    const pipeSource = field.pipeFrom ? fieldsById.get(field.pipeFrom) : undefined;
+    const piped = pipeSource ? formatPipedAnswer(readValue(pipeSource)) : "";
+    const value = piped || replaceAnswerPlaceholders(
+      fromUrl ?? fallback ?? "",
+      (fieldId) => {
+        const referenced = fieldsById.get(fieldId);
+        return referenced ? formatPipedAnswer(readValue(referenced)) : undefined;
+      }
+    );
+
+    resolving.delete(field.id);
+    resolved.set(field.id, value);
+    return value;
+  }
+
+  return Object.fromEntries(
+    hiddenFields.map((field) => [field.id, readValue(field) ?? null])
+  );
 }

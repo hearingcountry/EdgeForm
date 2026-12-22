@@ -111,6 +111,18 @@ EdgeForm/
 
    Open the local URL printed by Vite (default `http://localhost:5173`).
 
+### File upload storage
+
+To store uploads in R2, create a private bucket and add an `UPLOADS` binding to `wrangler.jsonc`. Use the bucket name from your account when deploying. Local development uses an emulated bucket by default. [Cloudflare R2 setup](https://developers.cloudflare.com/r2/get-started/workers-api/)
+
+```jsonc
+"r2_buckets": [
+  { "binding": "UPLOADS", "bucket_name": "edgeform-uploads" }
+]
+```
+
+With the binding present, new files go to R2 and D1 stores the upload metadata. Existing inline uploads remain downloadable. Without the binding, inline uploads are limited to 1.49 MB per file to fit within the D1 row limit after base64 encoding. [Cloudflare D1 limits](https://developers.cloudflare.com/d1/platform/limits/)
+
 ---
 
 ## One-Command Cloudflare Deployment

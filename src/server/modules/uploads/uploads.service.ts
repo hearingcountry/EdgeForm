@@ -1,8 +1,11 @@
-import { UploadsRepository } from "./uploads.repository";
+import { UPLOAD_OBJECT_PREFIX, UploadsRepository } from "./uploads.repository";
+import type { FileUploadRow } from "../../database";
 import {
   BadRequestException,
+  HttpException,
   NotFoundException,
 } from "../../common/exceptions/http.exception";
+import { logError } from "../../common/utils/logger.util";
 import {
   fieldOptionsSchema,
   type FileConfig,
@@ -13,6 +16,9 @@ export const DEFAULT_FILE_CONFIG: FileConfig = {
   accept: "image/*,application/pdf",
   maxSizeMb: 5,
 };
+
+// Leave room for base64 expansion and the other columns in D1's 2 MB row limit.
+const MAX_INLINE_FILE_BYTES = 1_490_000;
 
 /**
  * Matches a MIME type against an `accept` list such as
@@ -108,18 +114,11 @@ export interface UploadResult {
   };
 }
 
-export interface UploadRecord {
-  id: string;
-  formId: string;
-  fieldId: string;
-  fileName: string;
-  contentType: string;
-  sizeBytes: number;
-  storageKey: string;
-}
-
 export class UploadsService {
-  constructor(private readonly repo: UploadsRepository) {}
+  constructor(
+    private readonly repo: UploadsRepository,
+    private readonly bucket?: Pick<R2Bucket, "put" | "get" | "delete">
+  ) {}
 
   /**
    * Accepts a base64-encoded file for a `file_upload` field, enforcing the
@@ -179,22 +178,40 @@ export class UploadsService {
       throw new BadRequestException("The uploaded file is empty.");
     }
 
-    const id = crypto.randomUUID();
-    // R2 is not configured in wrangler.jsonc yet, so the base64 payload is kept
-    // inline in `storage_key` behind a marker prefix. This is a placeholder that
-    // should be swapped for an R2 object key once the bucket is provisioned.
-    const storageKey = `b64:${input.contentType}:${toBase64(bytes)}`;
+    if (!this.bucket && bytes.byteLength > MAX_INLINE_FILE_BYTES) {
+      throw new HttpException(
+        413,
+        "UPLOAD_STORAGE_LIMIT",
+        "This instance accepts files up to 1.49 MB until R2 upload storage is configured.",
+        { maxBytes: MAX_INLINE_FILE_BYTES }
+      );
+    }
 
-    const row = await this.repo.create({
-      id,
-      formId: form.id,
-      fieldId: input.fieldId,
-      fileName: input.fileName,
-      contentType: input.contentType,
-      sizeBytes: bytes.byteLength,
-      storageKey,
-      createdAt: Date.now(),
-    });
+    const id = crypto.randomUUID();
+    const storageKey = this.bucket
+      ? `${UPLOAD_OBJECT_PREFIX}${form.id}/${id}`
+      : `b64:${input.contentType}:${toBase64(bytes)}`;
+
+    if (this.bucket) await this.bucket.put(storageKey, bytes);
+
+    let row: FileUploadRow;
+    try {
+      row = await this.repo.create({
+        id,
+        formId: form.id,
+        fieldId: input.fieldId,
+        fileName: input.fileName,
+        contentType: input.contentType,
+        sizeBytes: bytes.byteLength,
+        storageKey,
+        createdAt: Date.now(),
+      });
+    } catch (error) {
+      await this.bucket?.delete(storageKey).catch(() => {
+        logError("upload_object_cleanup_failed", { storageKey });
+      });
+      throw error;
+    }
 
     return {
       upload: {
@@ -207,17 +224,33 @@ export class UploadsService {
     };
   }
 
-  /** Loads an upload and its decoded bytes for the download endpoint. */
+  /** Streams R2 uploads and decodes existing inline uploads. */
   async getUploadForDownload(
     id: string
-  ): Promise<{ record: UploadRecord; bytes: Uint8Array }> {
+  ): Promise<{
+    record: FileUploadRow;
+    body: ReadableStream | Uint8Array;
+    sizeBytes: number;
+  }> {
     const row = await this.repo.findById(id);
     if (!row) {
       throw new NotFoundException("This file could not be found.");
     }
 
-    const prefix = row.storageKey.slice(0, 4);
-    if (prefix !== "b64:") {
+    if (row.storageKey.startsWith(UPLOAD_OBJECT_PREFIX)) {
+      if (!this.bucket) {
+        throw new HttpException(
+          503,
+          "UPLOAD_STORAGE_UNAVAILABLE",
+          "R2 upload storage is unavailable."
+        );
+      }
+      const object = await this.bucket.get(row.storageKey);
+      if (!object) throw new NotFoundException("This file could not be found.");
+      return { record: row, body: object.body, sizeBytes: object.size };
+    }
+
+    if (!row.storageKey.startsWith("b64:")) {
       throw new NotFoundException("This file is stored elsewhere and cannot be served.");
     }
 
@@ -233,17 +266,6 @@ export class UploadsService {
       throw new NotFoundException("This file could not be read.");
     }
 
-    return {
-      record: {
-        id: row.id,
-        formId: row.formId,
-        fieldId: row.fieldId,
-        fileName: row.fileName,
-        contentType: row.contentType,
-        sizeBytes: row.sizeBytes,
-        storageKey: row.storageKey,
-      },
-      bytes,
-    };
+    return { record: row, body: bytes, sizeBytes: bytes.byteLength };
   }
 }

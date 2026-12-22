@@ -26,6 +26,12 @@ const PROVIDER_OPTIONS: Array<{ value: AiProvider; label: string }> = [
   { value: "off", label: "Nonaktif" },
 ];
 
+const SETUP_MESSAGES: Record<Exclude<AiProvider, "off">, string> = {
+  auto: "Tambahkan binding AI di wrangler.jsonc atau atur OPENAI_API_KEY.",
+  "workers-ai": "Tambahkan binding AI di wrangler.jsonc untuk menggunakan Workers AI.",
+  openai: "Atur OPENAI_API_KEY untuk menggunakan provider OpenAI-compatible.",
+};
+
 interface AiSettingsProps {
   formId: string;
 }
@@ -35,7 +41,7 @@ interface AiSettingsProps {
  * config and persists changes to `forms.ai_json`.
  */
 export function AiSettings({ formId }: AiSettingsProps) {
-  const { data, isLoading } = useAiConfig(formId);
+  const { data, isLoading, isError } = useAiConfig(formId);
   const saveConfig = useSaveAiConfig(formId);
   const [draft, setDraft] = React.useState<AiConfig>(DEFAULT_AI_CONFIG);
   const [loaded, setLoaded] = React.useState(false);
@@ -52,7 +58,13 @@ export function AiSettings({ formId }: AiSettingsProps) {
     setLoaded(false);
   }, [formId]);
 
-  const available = data?.available ?? false;
+  const setupMessage =
+    draft.enabled &&
+    draft.provider !== "off" &&
+    data?.config.provider === draft.provider &&
+    !data.available
+      ? SETUP_MESSAGES[draft.provider]
+      : null;
 
   const patch = (partial: Partial<AiConfig>) =>
     setDraft((prev) => ({ ...prev, ...partial }));
@@ -146,10 +158,15 @@ export function AiSettings({ formId }: AiSettingsProps) {
         />
       </div>
 
-      {!available && (
+      {setupMessage && (
         <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 p-3 text-[11px] leading-relaxed text-amber-800 dark:text-amber-300">
-          Belum ada provider AI yang tersedia. Tambahkan binding AI di
-          wrangler.jsonc atau set OPENAI_API_KEY agar fitur ini bisa berjalan.
+          {setupMessage}
+        </p>
+      )}
+
+      {isError && (
+        <p role="alert" className="text-xs text-destructive">
+          Pengaturan AI gagal dimuat. Coba muat ulang halaman.
         </p>
       )}
 
@@ -160,7 +177,7 @@ export function AiSettings({ formId }: AiSettingsProps) {
         size="sm"
         className="w-full"
         onClick={() => void handleSave()}
-        disabled={saveConfig.isPending || isLoading}
+        disabled={saveConfig.isPending || isLoading || isError}
       >
         {saveConfig.isPending ? "Menyimpan..." : "Simpan pengaturan AI"}
       </Button>

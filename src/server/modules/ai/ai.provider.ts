@@ -89,7 +89,7 @@ export async function callOpenAiCompatible(
     return {
       ok: false,
       reason:
-        "No AI provider is configured. Add an OpenAI-compatible API key or enable Workers AI.",
+        "Set OPENAI_API_KEY to use the OpenAI-compatible provider, then try again.",
       provider: "openai",
     };
   }
@@ -119,10 +119,9 @@ export async function callOpenAiCompatible(
     });
 
     if (!res.ok) {
-      const detail = await res.text().catch(() => "");
       return {
         ok: false,
-        reason: `AI provider responded with ${res.status}. ${detail.slice(0, 200)}`,
+        reason: `The OpenAI-compatible provider returned status ${res.status}. Check the provider configuration and try again.`,
         provider: "openai",
       };
     }
@@ -130,15 +129,19 @@ export async function callOpenAiCompatible(
     const payload = (await res.json()) as {
       choices?: Array<{ message?: { content?: string } }>;
     };
-    const text = payload.choices?.[0]?.message?.content ?? "";
+    const text = payload.choices?.[0]?.message?.content;
+    if (typeof text !== "string" || !text.trim()) {
+      return {
+        ok: false,
+        reason: "The AI provider returned an empty response. Try again.",
+        provider: "openai",
+      };
+    }
     return { ok: true, text, provider: "openai", model };
-  } catch (error) {
+  } catch {
     return {
       ok: false,
-      reason:
-        error instanceof Error
-          ? `Could not reach the AI provider: ${error.message}`
-          : "Could not reach the AI provider.",
+      reason: "The OpenAI-compatible provider request failed. Check the provider configuration and try again.",
       provider: "openai",
     };
   }
@@ -177,13 +180,10 @@ export async function callWorkersAi(
       };
     }
     return { ok: true, text, provider: "workers-ai", model };
-  } catch (error) {
+  } catch {
     return {
       ok: false,
-      reason:
-        error instanceof Error
-          ? `Workers AI request failed: ${error.message}`
-          : "Workers AI request failed.",
+      reason: "The Workers AI request failed. Check the selected model and try again.",
       provider: "workers-ai",
     };
   }
@@ -210,6 +210,14 @@ export async function runCompletion(
 
   if (provider === "workers-ai") {
     return callWorkersAi(ctx, request);
+  }
+
+  if (!ctx.ai && !ctx.openAiApiKey?.trim()) {
+    return {
+      ok: false,
+      reason: "Add an AI binding in wrangler.jsonc or set OPENAI_API_KEY, then try again.",
+      provider: "auto",
+    };
   }
 
   const workers = await callWorkersAi(ctx, request);

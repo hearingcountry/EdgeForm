@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../../common/types/app-env";
 import { rateLimitGuard } from "../../common/guards/rate-limit.guard";
@@ -41,8 +41,8 @@ function sanitizeFileName(name: string): string {
 export function createUploadsController(): Hono<AppEnv> {
   const router = new Hono<AppEnv>();
 
-  const getService = (c: { get: (k: "db") => AppEnv["Variables"]["db"] }) =>
-    new UploadsService(new UploadsRepository(c.get("db")));
+  const getService = (c: Context<AppEnv>) =>
+    new UploadsService(new UploadsRepository(c.get("db")), c.env.UPLOADS);
 
   router.post(
     "/",
@@ -54,17 +54,17 @@ export function createUploadsController(): Hono<AppEnv> {
     }
   );
   router.get("/:id", async (c) => {
-    const { record, bytes } = await getService(c).getUploadForDownload(
+    const { record, body, sizeBytes } = await getService(c).getUploadForDownload(
       c.req.param("id")
     );
     const encodedName = encodeURIComponent(sanitizeFileName(record.fileName));
 
-    return new Response(bytes, {
+    return new Response(body, {
       status: 200,
       headers: {
         "Content-Type": record.contentType || "application/octet-stream",
         "Content-Disposition": `attachment; filename="${encodedName}"; filename*=UTF-8''${encodedName}`,
-        "Content-Length": String(bytes.byteLength),
+        "Content-Length": String(sizeBytes),
         "Cache-Control": "private, max-age=3600",
       },
     });

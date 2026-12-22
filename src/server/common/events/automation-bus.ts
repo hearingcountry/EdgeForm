@@ -1,4 +1,5 @@
 import type { AnswerValue } from "@/shared/schemas/submission.schema";
+import type { Database } from "../../database";
 
 /**
  * Lightweight in-process event bus used to decouple the player/forms modules
@@ -28,12 +29,10 @@ export interface SubmissionCreatedEvent {
 }
 
 /**
- * Request-scoped context attached to a dispatch. It carries the bindings the
- * automation handlers need so they never have to import the
- * `cloudflare:workers` module, which only exists inside the Workers runtime.
+ * Request-scoped dependencies supplied by the submission controller.
  */
 export interface AutomationDispatchContext {
-  db: unknown;
+  db: Database;
   resendApiKey?: string;
 }
 

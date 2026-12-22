@@ -8,7 +8,7 @@ import {
   mapFieldRow,
   parseSettingsJson,
 } from "../forms/forms.service";
-import { resolveVisibleFields } from "@/shared/schemas/logic-engine";
+import { resolveSubmittableFields } from "./logic.rules";
 import type { AnswerValue } from "@/shared/schemas/submission.schema";
 import type { FieldType } from "@/shared/schemas/form.schema";
 
@@ -65,26 +65,17 @@ export class LogicService {
   ): Promise<LogicEvaluationResult> {
     const formRow = await this.assertOwnedForm(ownerId, input.formId);
     const settings = parseSettingsJson(formRow.settingsJson);
-    const hiddenIds = new Set(settings.hiddenFieldIds);
-
     const activeFields = (await this.repo.getActiveFields(input.formId)).map(
       mapFieldRow
     );
     const answers = input.answers as Record<string, AnswerValue>;
-    const visible = resolveVisibleFields(activeFields, answers);
-
-    const visibleFieldIds: string[] = [];
-    const requiredFieldIds: string[] = [];
-
-    for (const field of visible) {
-      if (hiddenIds.has(field.id)) continue;
-      visibleFieldIds.push(field.id);
-      if (field.effectiveRequired) {
-        requiredFieldIds.push(field.id);
-      }
-    }
-
-    return { visibleFieldIds, requiredFieldIds };
+    const { visibleFields } = resolveSubmittableFields(activeFields, settings, answers);
+    return {
+      visibleFieldIds: visibleFields.map((field) => field.id),
+      requiredFieldIds: visibleFields
+        .filter((field) => field.isRequired)
+        .map((field) => field.id),
+    };
   }
 
   private async assertOwnedForm(ownerId: string, formId: string) {

@@ -24,7 +24,7 @@ interface Stage {
  * drop-off, so the owner can see exactly where respondents stop.
  */
 export function FunnelAnalytics({ formId }: FunnelAnalyticsProps) {
-  const { data, isLoading } = useFunnelAnalytics(formId);
+  const { data, isLoading, isError } = useFunnelAnalytics(formId);
 
   if (isLoading) {
     return (
@@ -32,6 +32,14 @@ export function FunnelAnalytics({ formId }: FunnelAnalyticsProps) {
         <Skeleton className="h-52 rounded-xl" />
         <Skeleton className="h-52 rounded-xl" />
       </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <p role="alert" className="studio-tray p-4 text-sm text-muted-foreground">
+        Analitik funnel gagal dimuat. Coba muat ulang halaman.
+      </p>
     );
   }
 
@@ -163,7 +171,7 @@ export function FunnelAnalytics({ formId }: FunnelAnalyticsProps) {
                       {index + 1}. {step.label}
                     </span>
                     <span className="shrink-0 font-mono tabular-nums text-muted-foreground">
-                      {step.answered} dijawab
+                      {step.answered} mencapai pertanyaan
                       {!isLast && step.dropped > 0 && (
                         <span className="ml-1.5 text-[11px] text-destructive">
                           {dropRate}% berhenti

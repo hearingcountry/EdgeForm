@@ -2,6 +2,7 @@ import {
   DEFAULT_WEBHOOK_CONFIG,
   webhookConfigSchema,
   type WebhookConfig,
+  type WebhookEvent,
 } from "@/shared/schemas/automation.schema";
 import type { SubmissionCreatedEvent } from "../../common/events/automation-bus";
 
@@ -52,7 +53,7 @@ export interface WebhookAnswerEntry {
 }
 
 export interface WebhookPayload {
-  event: "submission.created";
+  event: WebhookEvent;
   form: { id: string; slug: string; title: string };
   submission: {
     id: string;
@@ -71,6 +72,7 @@ export interface WebhookPayload {
  */
 export function buildWebhookPayload(input: {
   event: SubmissionCreatedEvent;
+  eventName?: WebhookEvent;
   fieldLabels: Record<string, string>;
   now: number;
 }): WebhookPayload {
@@ -80,7 +82,7 @@ export function buildWebhookPayload(input: {
     answers[fieldId] = { label: fieldLabels[fieldId] ?? fieldId, value };
   }
   return {
-    event: "submission.created",
+    event: input.eventName ?? "submission.created",
     form: { id: event.form.id, slug: event.form.slug, title: event.form.title },
     submission: {
       id: event.submissionId,

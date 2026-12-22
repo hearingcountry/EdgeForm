@@ -3,6 +3,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Tick02Icon } from "@hugeicons/core-free-icons";
 import type { AnswerValue, FormField } from "@/shared/types";
 import { cn } from "@/client/lib/utils";
+import { readFileAsBase64, uploadsApi } from "@/client/lib/api-uploads";
 import {
   Select,
   SelectContent,
@@ -12,6 +13,8 @@ import {
 } from "@/client/components/ui/select";
 
 interface FieldRendererProps {
+  formId: string;
+  isPreview: boolean;
   field: FormField;
   value: AnswerValue | undefined;
   error?: string;
@@ -23,6 +26,8 @@ interface FieldRendererProps {
 const CHOICE_KEYS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 export function FieldRenderer({
+  formId,
+  isPreview,
   field,
   value,
   error,
@@ -273,9 +278,13 @@ export function FieldRenderer({
       );
     }
 
-    case "rating": {
-      const min = field.options.rating?.min ?? 1;
-      const max = field.options.rating?.max ?? 5;
+    case "rating":
+    case "nps": {
+      const nps = field.type === "nps";
+      const min = nps ? field.options.nps?.min ?? 0 : field.options.rating?.min ?? 1;
+      const max = nps ? field.options.nps?.max ?? 10 : field.options.rating?.max ?? 5;
+      const low = nps ? field.options.nps?.lowLabel : field.options.rating?.minLabel;
+      const high = nps ? field.options.nps?.highLabel : field.options.rating?.maxLabel;
       const scores = Array.from({ length: max - min + 1 }, (_, i) => min + i);
       const selected = typeof value === "number" ? value : null;
 
@@ -286,7 +295,9 @@ export function FieldRenderer({
             aria-labelledby={`label-${field.id}`}
             className="grid gap-2"
             style={{
-              gridTemplateColumns: `repeat(${scores.length}, minmax(0, 1fr))`,
+              gridTemplateColumns: nps
+                ? "repeat(auto-fit, minmax(2.5rem, 1fr))"
+                : `repeat(${scores.length}, minmax(0, 1fr))`,
             }}
           >
             {scores.map((score) => {
@@ -317,15 +328,82 @@ export function FieldRenderer({
               );
             })}
           </div>
-          {(field.options.rating?.minLabel || field.options.rating?.maxLabel) && (
+          {(low || high) && (
             <div className="flex items-center justify-between text-xs opacity-65">
-              <span>{field.options.rating?.minLabel}</span>
-              <span>{field.options.rating?.maxLabel}</span>
+              <span>{low}</span>
+              <span>{high}</span>
             </div>
           )}
         </div>
       );
     }
+
+    case "ranking": {
+      const choices = [...new Set(field.options.choices?.map(({ label }) => label))];
+      const ranked = Array.isArray(value) ? value.filter((item) => choices.includes(item)) : [];
+      return (
+        <div className="space-y-2" role="group" aria-labelledby={`label-${field.id}`}>
+          {choices.map((_, index) => {
+            const current = ranked[index];
+            return (
+              <label key={index} className="flex max-w-lg items-center gap-3">
+                <span className="w-7 shrink-0">{index + 1}.</span>
+                <select
+                  aria-label={`Rank ${index + 1}`}
+                  className="min-h-10 w-full rounded-md border px-2"
+                  style={inputStyle}
+                  disabled={index > ranked.length}
+                  value={current ?? ""}
+                  onChange={(event) => {
+                    const choice = event.target.value;
+                    onChange(choice ? [...ranked.slice(0, index), choice, ...ranked.slice(index + 1)] : ranked.slice(0, index));
+                  }}
+                >
+                  <option value="">Select an option</option>
+                  {choices.filter((choice) => choice === current || !ranked.includes(choice)).map((choice) => (
+                    <option key={choice} value={choice}>{choice}</option>
+                  ))}
+                </select>
+              </label>
+            );
+          })}
+        </div>
+      );
+    }
+
+    case "matrix": {
+      const matrix = field.options.matrix;
+      const selected = Object.fromEntries(
+        Object.entries(value && typeof value === "object" && !Array.isArray(value) ? value : {})
+          .filter((entry): entry is [string, string] => typeof entry[1] === "string")
+      );
+      return (
+        <div role="group" aria-labelledby={`label-${field.id}`} className="space-y-2">
+          {matrix?.rows.map((row) => (
+            <label key={row.id} className="grid items-center gap-2 sm:grid-cols-2">
+              <span>{row.label}</span>
+              <select
+                className="min-h-10 w-full rounded-md border px-2"
+                style={inputStyle}
+                value={String(Object.entries(selected).find(([label]) => label === row.label)?.[1] ?? "")}
+                onChange={(event) => {
+                  const next = { ...selected, [row.label]: event.target.value };
+                  onChange(Object.fromEntries(Object.entries(next).filter(([, answer]) => Boolean(answer))));
+                }}
+              >
+                <option value="">Select an answer</option>
+                {matrix.columns.map((column) => (
+                  <option key={column.id} value={column.label}>{column.label}</option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+      );
+    }
+
+    case "file_upload":
+      return <FileUploadField key={field.id} {...{ field, formId, isPreview, value, error, onChange }} />;
 
     case "date": {
       return (
@@ -384,4 +462,62 @@ export function FieldRenderer({
       );
     }
   }
+}
+
+function FileUploadField({ field, formId, isPreview, value, error, onChange }: FieldRendererProps) {
+  const [pending, setPending] = React.useState(false);
+  const [uploadError, setUploadError] = React.useState("");
+  const maxSizeMb = field.options.file?.maxSizeMb ?? 5;
+  const accept = field.options.file?.accept ?? "image/*,application/pdf";
+
+  async function selectFile(file: File) {
+    setUploadError("");
+    if (file.size === 0 || file.size > maxSizeMb * 1024 * 1024) {
+      setUploadError(`Choose a non-empty file up to ${maxSizeMb} MB.`);
+      return;
+    }
+    setPending(true);
+    const metadata = { fileName: file.name, contentType: file.type, sizeBytes: file.size };
+    try {
+      if (isPreview) {
+        onChange({ ...metadata, id: "preview-upload", url: "" });
+      } else {
+        const { upload } = await uploadsApi.create({
+          ...metadata, formId, fieldId: field.id, dataBase64: await readFileAsBase64(file),
+        });
+        onChange(upload);
+      }
+    } catch (cause) {
+      setUploadError(cause instanceof Error ? cause.message : "The upload failed.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <input
+        id={`field-${field.id}`}
+        type="file"
+        accept={accept}
+        disabled={pending}
+        aria-labelledby={`label-${field.id}`}
+        aria-invalid={Boolean(error || uploadError)}
+        className="block max-w-full rounded-md border p-2"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (file) void selectFile(file);
+        }}
+      />
+      {pending && <p role="status">Uploading…</p>}
+      {uploadError && <p role="alert" className="text-destructive">{uploadError}</p>}
+      {value && typeof value === "object" && "fileName" in value && !pending && (
+        <div className="flex items-center gap-3">
+          <span>{value.fileName}</span>
+          <button type="button" className="underline" onClick={() => onChange(null)}>Remove file</button>
+        </div>
+      )}
+    </div>
+  );
 }

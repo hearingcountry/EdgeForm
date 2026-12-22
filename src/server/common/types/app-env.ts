@@ -7,7 +7,7 @@ import type { User } from "@/shared/types";
  * so the Worker fails gracefully with actionable setup messages when unconfigured.
  */
 export interface WorkerBindings
-  extends Omit<Env, "ENVIRONMENT" | "ADMIN_EMAILS" | "APP_BASE_URL"> {
+  extends Omit<Env, "ENVIRONMENT" | "ADMIN_EMAILS" | "APP_BASE_URL" | "UPLOADS"> {
   ENVIRONMENT?: string;
   ADMIN_EMAILS?: string;
   APP_BASE_URL?: string;
@@ -23,6 +23,8 @@ export interface WorkerBindings
   OPENAI_BASE_URL?: string;
   /** Resend API key used by the automation module for email notifications. */
   RESEND_API_KEY?: string;
+  /** Private R2 bucket for respondent uploads. */
+  UPLOADS?: R2Bucket;
 }
 
 export interface SessionContext {

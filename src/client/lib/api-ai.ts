@@ -48,6 +48,11 @@ export interface GenerateFormResult {
   model: string;
 }
 
+interface AiConfigResult {
+  config: AiConfig;
+  available: boolean;
+}
+
 export const aiApi = {
   generateForm: (formId: string, input: GenerateFormRequest) =>
     request<GenerateFormResult>(
@@ -70,11 +75,11 @@ export const aiApi = {
       `/api/ai/${encodeURIComponent(formId)}/summary`
     ),
   getConfig: (formId: string) =>
-    request<{ config: AiConfig; available: boolean }>(
+    request<AiConfigResult>(
       `/api/ai/${encodeURIComponent(formId)}/config`
     ),
   saveConfig: (formId: string, config: AiConfig) =>
-    request<{ config: AiConfig }>(
+    request<AiConfigResult>(
       `/api/ai/${encodeURIComponent(formId)}/config`,
       {
         method: "PUT",

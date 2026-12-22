@@ -1,6 +1,7 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, like, sql } from "drizzle-orm";
 import type { Database, FieldRow, FormRow } from "../../database";
-import { fields, forms, submissions } from "../../database";
+import { fields, fileUploads, forms, submissions } from "../../database";
+import { UPLOAD_OBJECT_PREFIX } from "../uploads/uploads.repository";
 import type { FormField, FormSettings, FormTheme } from "@/shared/schemas/form.schema";
 
 export interface FormCounts {
@@ -174,8 +175,19 @@ export class FormsRepository {
     return rows[0] ?? null;
   }
 
-  async deleteForm(id: string): Promise<void> {
-    await this.db.delete(forms).where(eq(forms.id, id));
+  async deleteForm(id: string): Promise<string[]> {
+    // Capture object keys in the same batch as the delete that cascades to uploads.
+    const [objects] = await this.db.batch([
+      this.db
+        .select({ key: fileUploads.storageKey })
+        .from(fileUploads)
+        .where(and(
+          eq(fileUploads.formId, id),
+          like(fileUploads.storageKey, `${UPLOAD_OBJECT_PREFIX}%`)
+        )),
+      this.db.delete(forms).where(eq(forms.id, id)),
+    ]);
+    return objects.map(({ key }) => key);
   }
 
   /**

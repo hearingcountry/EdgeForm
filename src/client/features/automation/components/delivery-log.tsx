@@ -66,6 +66,7 @@ export function DeliveryLog({ formId }: DeliveryLogProps) {
               <TableRow>
                 <TableHead>Waktu</TableHead>
                 <TableHead>Kanal</TableHead>
+                <TableHead>Event</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>HTTP</TableHead>
                 <TableHead>Error</TableHead>
@@ -81,6 +82,9 @@ export function DeliveryLog({ formId }: DeliveryLogProps) {
                     <Badge variant="outline" className="capitalize">
                       {delivery.channel}
                     </Badge>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-xs">
+                    {delivery.event}
                   </TableCell>
                   <TableCell>
                     <Badge

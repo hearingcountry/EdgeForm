@@ -8,6 +8,7 @@ import { AuthModule } from "./modules/auth/auth.module";
 import { FormsModule } from "./modules/forms/forms.module";
 import { SubmissionsModule } from "./modules/submissions/submissions.module";
 import { PlayerModule } from "./modules/player/player.module";
+import { FunnelModule } from "./modules/funnel/funnel.module";
 import { LogicModule } from "./modules/logic/logic.module";
 import { AiModule } from "./modules/ai/ai.module";
 import { UploadsModule } from "./modules/uploads/uploads.module";
@@ -44,6 +45,7 @@ export function createAppModule() {
   api.route(AuthModule.basePath, AuthModule.register());
   api.route(FormsModule.basePath, FormsModule.register());
   api.route(SubmissionsModule.basePath, SubmissionsModule.register());
+  api.route(FunnelModule.basePath, FunnelModule.register());
   api.route(PlayerModule.basePath, PlayerModule.register());
   api.route(LogicModule.basePath, LogicModule.register());
   api.route(AiModule.basePath, AiModule.register());

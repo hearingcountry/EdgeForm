@@ -1,6 +1,5 @@
 import type { Hono } from "hono";
 import type { AppEnv } from "../../common/types/app-env";
-import { createDatabase } from "../../database";
 import { onSubmissionCreated } from "../../common/events/automation-bus";
 import { createAutomationController } from "./automation.controller";
 import { AutomationRepository } from "./automation.repository";
@@ -19,16 +18,13 @@ function registerAutomationHandlers(): void {
   handlersRegistered = true;
 
   onSubmissionCreated("webhook", async (event, context) => {
-    const service = new AutomationService(
-      new AutomationRepository(createDatabase(context.db as never)),
-      { resendApiKey: context.resendApiKey }
-    );
+    const service = new AutomationService(new AutomationRepository(context.db));
     await service.deliverWebhook(event);
   });
 
   onSubmissionCreated("email", async (event, context) => {
     const service = new AutomationService(
-      new AutomationRepository(createDatabase(context.db as never)),
+      new AutomationRepository(context.db),
       { resendApiKey: context.resendApiKey }
     );
     await service.deliverEmailNotification(event);

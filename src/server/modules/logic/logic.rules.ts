@@ -1,4 +1,8 @@
-import { resolveVisibleFields } from "@/shared/schemas/logic-engine";
+import {
+  pickActiveAnswers,
+  resolveHiddenValues,
+  resolveVisibleFields,
+} from "@/shared/schemas/logic-engine";
 import type { AnswerValue } from "@/shared/schemas/submission.schema";
 import type { FormField, FormSettings } from "@/shared/schemas/form.schema";
 
@@ -11,10 +15,9 @@ import type { FormField, FormSettings } from "@/shared/schemas/form.schema";
  */
 
 export interface SubmittableFields {
-  /** Fields that should be validated for this submission. */
-  fields: FormField[];
-  /** Ids of hidden fields (never rendered, but still persisted). */
-  hiddenFieldIds: Set<string>;
+  visibleFields: FormField[];
+  hiddenFields: FormField[];
+  answers: Record<string, AnswerValue>;
 }
 
 /**
@@ -25,8 +28,7 @@ export interface SubmittableFields {
  *    cleared so a missing value never blocks the submit;
  *  - `action: "require"` rules are honoured through `effectiveRequired`.
  *
- * The returned field list is ready to pass to `validateDynamicAnswers`, and the
- * answer map should already contain the computed values for hidden fields.
+ * Fill in missing hidden values before evaluating any conditions that use them.
  */
 export function resolveSubmittableFields(
   allFields: FormField[],
@@ -36,14 +38,18 @@ export function resolveSubmittableFields(
   const hiddenFieldIds = new Set(settings.hiddenFieldIds);
   const renderable = allFields.filter((field) => !hiddenFieldIds.has(field.id));
 
-  const visible = resolveVisibleFields(renderable, answers).map((field) => ({
-    ...field,
-    isRequired: field.effectiveRequired,
-  }));
-
   const hidden = allFields
     .filter((field) => hiddenFieldIds.has(field.id))
     .map((field) => ({ ...field, isRequired: false }));
 
-  return { fields: [...visible, ...hidden], hiddenFieldIds };
+  const activeAnswers = pickActiveAnswers(allFields, answers);
+  const resolvedAnswers = {
+    ...activeAnswers,
+    ...resolveHiddenValues(hidden, settings, allFields, activeAnswers, { submitted: true }),
+  };
+  return {
+    visibleFields: resolveVisibleFields(renderable, resolvedAnswers),
+    hiddenFields: hidden,
+    answers: resolvedAnswers,
+  };
 }

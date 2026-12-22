@@ -9,6 +9,7 @@ import {
   aiConfigSchema,
   DEFAULT_AI_CONFIG,
   type AiConfig,
+  type AiProvider,
 } from "@/shared/schemas/automation.schema";
 import {
   AI_FIELD_TYPES,
@@ -225,6 +226,12 @@ export function parseGeneratedForm(raw: string): AiGeneratedForm {
       { code: "AI_INVALID_OUTPUT" }
     );
   }
+  if (parsed.data.fields.length === 0) {
+    throw new BadRequestException(
+      "The AI response did not contain any valid questions. Try again or rephrase the brief.",
+      { code: "AI_INVALID_OUTPUT" }
+    );
+  }
 
   return parsed.data;
 }
@@ -306,9 +313,10 @@ export class AiService {
     formId: string
   ): Promise<{ config: AiConfig; available: boolean }> {
     const row = await this.assertOwnedForm(ownerId, formId);
+    const config = parseAiConfigJson(row.aiJson);
     return {
-      config: parseAiConfigJson(row.aiJson),
-      available: this.providerAvailable(),
+      config,
+      available: this.providerAvailable(config.provider),
     };
   }
 
@@ -316,11 +324,11 @@ export class AiService {
     ownerId: string,
     formId: string,
     input: AiConfig
-  ): Promise<{ config: AiConfig }> {
+  ): Promise<{ config: AiConfig; available: boolean }> {
     await this.assertOwnedForm(ownerId, formId);
     const config = aiConfigSchema.parse(input);
     await this.repo.saveConfig(formId, JSON.stringify(config));
-    return { config };
+    return { config, available: this.providerAvailable(config.provider) };
   }
 
   /**
@@ -366,7 +374,7 @@ export class AiService {
       throw new HttpException(
         503,
         "AI_UNAVAILABLE",
-        this.unavailableMessage(result.reason)
+        result.reason
       );
     }
 
@@ -430,7 +438,7 @@ export class AiService {
       throw new HttpException(
         503,
         "AI_UNAVAILABLE",
-        this.unavailableMessage(result.reason)
+        result.reason
       );
     }
 
@@ -459,8 +467,19 @@ export class AiService {
     return { summary };
   }
 
-  private providerAvailable(): boolean {
-    return Boolean(this.bindings.ai || this.bindings.openAiApiKey?.trim());
+  private providerAvailable(provider: AiProvider): boolean {
+    const workersAi = Boolean(this.bindings.ai);
+    const openAi = Boolean(this.bindings.openAiApiKey?.trim());
+    switch (provider) {
+      case "auto":
+        return workersAi || openAi;
+      case "workers-ai":
+        return workersAi;
+      case "openai":
+        return openAi;
+      case "off":
+        return false;
+    }
   }
 
   private context(config: AiConfig): AiProviderContext {
@@ -470,10 +489,6 @@ export class AiService {
       openAiApiKey: this.bindings.openAiApiKey,
       openAiBaseUrl: this.bindings.openAiBaseUrl,
     };
-  }
-
-  private unavailableMessage(reason: string): string {
-    return `${reason} Add an AI binding in wrangler.jsonc or set OPENAI_API_KEY, then try again.`;
   }
 }
 
