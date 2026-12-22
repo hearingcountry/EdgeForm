@@ -1,5 +1,6 @@
 import type { FieldRow, FormRow } from "../../database";
 import { FormsRepository } from "./forms.repository";
+import { resolvePipedText } from "@/shared/schemas/logic-engine";
 import { getStarterBlueprint } from "./forms.templates";
 import {
   ConflictException,
@@ -252,9 +253,35 @@ export class FormsService {
     const newId = crypto.randomUUID();
     const now = Date.now();
 
+    const fieldIds = new Map(source.fields.map(({ id }) => [id, crypto.randomUUID()]));
+    const placeholders = Object.fromEntries(
+      Array.from(fieldIds, ([original, clone]) => [original, `{${clone}}`])
+    );
+    const remapText = (text: string) => resolvePipedText(text, source.fields, placeholders);
+    const hiddenFieldIds = source.settings.hiddenFieldIds.flatMap((id) => {
+      const clone = fieldIds.get(id);
+      return clone ? [clone] : [];
+    });
+    const hiddenDefaults = Object.fromEntries(
+      Object.entries(source.settings.hiddenDefaults).flatMap(([id, value]) => {
+        const clone = fieldIds.get(id);
+        return clone ? [[clone, remapText(value)]] : [];
+      })
+    );
+
     const clonedFields = source.fields.map((field) => ({
       ...field,
-      id: crypto.randomUUID(),
+      id: fieldIds.get(field.id)!,
+      label: remapText(field.label),
+      description: remapText(field.description),
+      pipeFrom: field.pipeFrom ? fieldIds.get(field.pipeFrom) ?? null : null,
+      logic: {
+        ...field.logic,
+        conditions: field.logic.conditions.map((condition) => ({
+          ...condition,
+          sourceFieldId: fieldIds.get(condition.sourceFieldId) ?? condition.sourceFieldId,
+        })),
+      },
       options: {
         ...field.options,
         choices: field.options.choices?.map((c) => ({
@@ -273,7 +300,7 @@ export class FormsService {
         description: source.description,
         layoutMode: source.layoutMode,
         theme: source.theme,
-        settings: source.settings,
+        settings: { ...source.settings, hiddenFieldIds, hiddenDefaults },
         requireGoogleLogin: source.requireGoogleLogin,
         status: "draft",
         closesAt: source.closesAt,
