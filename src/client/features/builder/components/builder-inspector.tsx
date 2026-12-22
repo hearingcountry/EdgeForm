@@ -9,12 +9,17 @@ import type {
   FontPairing,
   PublicLimitMode,
 } from "@/shared/schemas/form.schema";
+import { resolvePipedText } from "@/shared/schemas/logic-engine";
 import { useBuilderStore } from "../store/useBuilderStore";
 import { FIELD_TYPE_LIST } from "./field-type-meta";
+import { LogicRuleEditor } from "./logic-rule-editor";
+import { AiSettings } from "@/client/features/ai/components/ai-settings";
+import { AutomationSettings } from "@/client/features/automation/components/automation-settings";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/client/components/ui/tabs";
 import { Label } from "@/client/components/ui/label";
 import { Input } from "@/client/components/ui/input";
 import { Switch } from "@/client/components/ui/switch";
+import { Checkbox } from "@/client/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -24,6 +29,12 @@ import {
 } from "@/client/components/ui/select";
 import { Separator } from "@/client/components/ui/separator";
 import { cn } from "@/client/lib/utils";
+
+const PIPE_NONE = "__none__";
+
+function truncateLabel(text: string, max = 44): string {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
 
 export function BuilderInspector() {
   const form = useBuilderStore((s) => s.form);
@@ -38,6 +49,40 @@ export function BuilderInspector() {
   if (!form) return null;
 
   const activeField = form.fields.find((f) => f.id === selectedNode) ?? null;
+
+  // Questions that can act as a logic/piping source (everything but self).
+  const sourceFields = form.fields.filter((f) => f.id !== activeField?.id);
+  const hiddenFieldIds = form.settings.hiddenFieldIds;
+  const hiddenDefaults = form.settings.hiddenDefaults;
+
+  const toggleHiddenField = (fieldId: string, hidden: boolean) => {
+    const nextIds = hidden
+      ? Array.from(new Set([...hiddenFieldIds, fieldId]))
+      : hiddenFieldIds.filter((id) => id !== fieldId);
+    const nextDefaults = { ...hiddenDefaults };
+    if (!hidden) {
+      delete nextDefaults[fieldId];
+    }
+    updateSettings({ hiddenFieldIds: nextIds, hiddenDefaults: nextDefaults });
+  };
+
+  const setHiddenDefault = (fieldId: string, value: string) => {
+    updateSettings({
+      hiddenDefaults: { ...hiddenDefaults, [fieldId]: value },
+    });
+  };
+
+  // Live preview of the piped label (uses each question's own label as a
+  // stand-in answer so the owner sees how `{fieldId}` resolves).
+  const pipedPreview = activeField
+    ? resolvePipedText(
+        activeField.label,
+        form.fields,
+        Object.fromEntries(
+          form.fields.map((f) => [f.id, f.label || `[${f.id}]`])
+        )
+      )
+    : "";
 
   const handleChangeFieldType = (nextType: FieldType) => {
     if (!activeField || activeField.type === nextType) return;
@@ -76,7 +121,7 @@ export function BuilderInspector() {
       <Tabs
         value={inspectorTab}
         onValueChange={(val) =>
-          setInspectorTab(val as "field" | "design" | "settings")
+          setInspectorTab(val as "field" | "design" | "settings" | "logic")
         }
         className="flex h-full flex-col gap-0"
       >
@@ -85,6 +130,7 @@ export function BuilderInspector() {
             <TabsTrigger value="field">Question</TabsTrigger>
             <TabsTrigger value="design">Design</TabsTrigger>
             <TabsTrigger value="settings">Settings</TabsTrigger>
+            <TabsTrigger value="logic">Logika</TabsTrigger>
           </TabsList>
         </div>
 
@@ -133,6 +179,44 @@ export function BuilderInspector() {
                       updateField(activeField.id, { isRequired: checked })
                     }
                   />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>Sisipkan jawaban dari pertanyaan lain</Label>
+                  <Select
+                    value={activeField.pipeFrom ?? PIPE_NONE}
+                    onValueChange={(val) =>
+                      updateField(activeField.id, {
+                        pipeFrom:
+                          !val || val === PIPE_NONE ? null : String(val),
+                      })
+                    }
+                  >
+                    <SelectTrigger size="sm">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={PIPE_NONE}>
+                        Tanpa sisipan jawaban
+                      </SelectItem>
+                      {sourceFields.map((option) => (
+                        <SelectItem key={option.id} value={option.id}>
+                          {truncateLabel(option.label || "Pertanyaan tanpa judul")}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[11px] leading-relaxed text-muted-foreground">
+                    Pakai <code className="font-mono">{"{id}"}</code> di judul
+                    atau deskripsi pertanyaan. Contoh: Halo{" "}
+                    <code className="font-mono">{"{nama}"}</code>, apa kabar?
+                  </p>
+                  {activeField.pipeFrom && (
+                    <p className="rounded-lg border border-border bg-muted/40 p-2 text-[11px] leading-relaxed text-foreground">
+                      <span className="font-medium">Pratinjau: </span>
+                      {pipedPreview}
+                    </p>
+                  )}
                 </div>
 
                 {(activeField.type === "short_text" ||
@@ -620,6 +704,131 @@ export function BuilderInspector() {
                 }
               />
             </div>
+
+            <Separator />
+
+            <div className="space-y-3">
+              <div>
+                <Label>Field tersembunyi (parameter URL)</Label>
+                <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                  Field terpilih tidak dirender ke responden. Nilainya diambil
+                  dari query parameter URL{" "}
+                  <code className="font-mono">?nama-field=...</code> atau dari
+                  nilai default di bawah, lalu tetap tersimpan saat submit.
+                </p>
+              </div>
+
+              {form.fields.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-border p-3 text-[11px] text-muted-foreground">
+                  Belum ada pertanyaan yang bisa dijadikan field tersembunyi.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {form.fields.map((field) => {
+                    const isHidden = hiddenFieldIds.includes(field.id);
+                    return (
+                      <div
+                        key={field.id}
+                        className="space-y-2 rounded-lg border border-border p-2.5"
+                      >
+                        <label className="flex cursor-pointer items-start gap-2.5">
+                          <Checkbox
+                            checked={isHidden}
+                            onCheckedChange={(checked) =>
+                              toggleHiddenField(field.id, Boolean(checked))
+                            }
+                            aria-label={`Sembunyikan ${field.label}`}
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-xs font-medium text-foreground">
+                              {field.label || "Pertanyaan tanpa judul"}
+                            </span>
+                            <span className="mt-0.5 block font-mono text-[10px] text-muted-foreground">
+                              ?{field.id}
+                            </span>
+                          </span>
+                        </label>
+                        {isHidden && (
+                          <Input
+                            value={hiddenDefaults[field.id] ?? ""}
+                            placeholder="Nilai default (opsional)"
+                            aria-label={`Nilai default untuk ${field.label}`}
+                            onChange={(e) =>
+                              setHiddenDefault(field.id, e.target.value)
+                            }
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <Separator />
+
+            {/* AI Tab content lives here: per-form AI configuration (Paket 5). */}
+            <div className="space-y-3">
+              <div>
+                <p className="text-xs font-semibold text-foreground">Asisten AI</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                  Konfigurasi provider AI untuk pembuatan form dari prompt dan
+                  ringkasan jawaban responden.
+                </p>
+              </div>
+              <AiSettings formId={form.id} />
+            </div>
+
+            <Separator />
+
+            {/* Automation: outbound webhook + email notification (Paket 3). */}
+            <div className="space-y-3">
+              <div>
+                <p className="text-xs font-semibold text-foreground">
+                  Otomasi
+                </p>
+                <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                  Kirim respons otomatis ke webhook Anda, atau kirim notifikasi
+                  email setiap ada jawaban baru.
+                </p>
+              </div>
+              <AutomationSettings formId={form.id} />
+            </div>
+          </TabsContent>
+
+          {/* Logika Tab */}
+          <TabsContent value="logic" className="space-y-5">
+            {!activeField ? (
+              <div className="rounded-lg border border-dashed border-border p-4 text-xs text-muted-foreground">
+                Pilih satu pertanyaan di outline kiri untuk mengatur logika
+                bersyarat, lalu tambahkan kondisi tampil/sembunyi/wajib.
+              </div>
+            ) : (
+              <>
+                <div className="rounded-lg border border-border bg-muted/30 p-3">
+                  <p className="truncate text-xs font-semibold text-foreground">
+                    {activeField.label || "Pertanyaan tanpa judul"}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    Atur kapan pertanyaan ini muncul atau menjadi wajib.
+                  </p>
+                </div>
+
+                <LogicRuleEditor
+                  field={activeField}
+                  fields={form.fields}
+                  onChange={(logic) => updateField(activeField.id, { logic })}
+                />
+
+                {hiddenFieldIds.includes(activeField.id) && (
+                  <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 p-3 text-[11px] leading-relaxed text-amber-800 dark:text-amber-300">
+                    Pertanyaan ini ditandai sebagai field tersembunyi, jadi
+                    logika di atas dipakai untuk menghitung nilai akhirnya dan
+                    pertanyaannya tidak dirender ke responden.
+                  </p>
+                )}
+              </>
+            )}
           </TabsContent>
         </div>
       </Tabs>

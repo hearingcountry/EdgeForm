@@ -49,8 +49,8 @@ const TEMPLATES: Array<{
   {
     id: "event_registration",
     title: "Event Registration",
-    subtitle: "RSVP flow with 1 Google account = 1 seat",
-    badge: "Google OAuth",
+    subtitle: "RSVP flow with one seat per person",
+    badge: "Verified",
     defaultName: "Community Meetup RSVP",
     icon: Calendar03Icon,
   },

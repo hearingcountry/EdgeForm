@@ -17,6 +17,9 @@ import {
   validateDynamicAnswers,
   type AnswerValue,
 } from "@/shared/schemas/submission.schema";
+import type { SubmissionCreatedEvent } from "../../common/events/automation-bus";
+import { resolveSubmittableFields } from "../logic/logic.rules";
+import { extractUploadId } from "../uploads/uploads.service";
 import type { FormField, FormSettings, FormTheme, LayoutMode } from "@/shared/schemas/form.schema";
 import type { User } from "@/shared/schemas/auth.schema";
 
@@ -168,6 +171,8 @@ export class PlayerService {
     submissionId: string;
     submittedAt: number;
     thankYouScreen: FormSettings["thankYouScreen"];
+    /** Event payload for the automation bus; stripped by the controller. */
+    automationEvent: SubmissionCreatedEvent;
   }> {
     const formRow = await this.formsRepo.findBySlug(input.slug);
     if (!formRow) {
@@ -215,11 +220,35 @@ export class PlayerService {
     const fieldRows = await this.formsRepo.getActiveFields(formRow.id);
     const activeFields = fieldRows.map(mapFieldRow);
 
-    const validation = validateDynamicAnswers(activeFields, input.answers);
+    const { visibleFields, hiddenFields, answers } = resolveSubmittableFields(
+      activeFields,
+      settings,
+      input.answers
+    );
+    const validation = validateDynamicAnswers([...visibleFields, ...hiddenFields], answers);
     if (!validation.valid) {
       throw new BadRequestException("Please fix the highlighted answers.", {
         fieldErrors: validation.errors,
       });
+    }
+
+    // Verify every referenced upload actually belongs to this form and has not
+    // already been consumed by another submission (prevents forged references).
+    const uploadIds = Object.values(validation.normalized).flatMap(({ type, value }) => {
+      const id = type === "file_upload" ? extractUploadId(value) : null;
+      return id ? [id] : [];
+    });
+    if (uploadIds.length > 0) {
+      const ownedIds = await this.submissionsRepo.findOwnedUnlinkedUploadIds(
+        formRow.id,
+        uploadIds
+      );
+      if (ownedIds.length !== uploadIds.length) {
+        throw new BadRequestException(
+          "One or more uploaded files are invalid or have expired.",
+          { fieldErrors: {} }
+        );
+      }
     }
 
     const submissionId = crypto.randomUUID();
@@ -247,10 +276,46 @@ export class PlayerService {
       throw error;
     }
 
+    // Link uploaded files to their submission so they are retained and can be
+    // cleaned up together with the response.
+    if (uploadIds.length > 0) {
+      await this.submissionsRepo.linkUploadsToSubmission(
+        formRow.id,
+        submissionId,
+        uploadIds
+      );
+    }
+
+    // Dispatch automation events (webhook + email). The controller runs this
+    // in `waitUntil` so a slow/failing integration never delays the submit
+    // response; handlers are also defensive and record their own failures.
+    const automationEvent: SubmissionCreatedEvent = {
+      formId: formRow.id,
+      submissionId,
+      submittedAt: now,
+      respondentEmail,
+      respondentName,
+      answers: Object.fromEntries(
+        Object.entries(validation.normalized).map(([fieldId, entry]) => [
+          fieldId,
+          entry.value,
+        ])
+      ),
+      form: {
+        id: formRow.id,
+        slug: formRow.slug,
+        title: formRow.title,
+        webhookJson: formRow.webhookJson,
+        emailJson: formRow.emailJson,
+        aiJson: formRow.aiJson,
+      },
+    };
+
     return {
       submissionId,
       submittedAt: now,
       thankYouScreen: settings.thankYouScreen,
+      automationEvent,
     };
   }
 }

@@ -11,6 +11,16 @@ import type {
   SubmissionRecord,
 } from "@/shared/schemas/submission.schema";
 
+/**
+ * Extended analytics item for the new field types. `FieldAnalyticsItem` is a
+ * frozen shared contract, so the NPS-specific score is declared locally here
+ * and surfaced alongside the base fields.
+ */
+export type AnalyticsItem = FieldAnalyticsItem & { npsScore?: number };
+
+const NPS_PROMOTER_MIN = 9;
+const NPS_DETRACTOR_MAX = 6;
+
 function parseAnswersJson(raw: string): Record<string, StoredAnswerEntry> {
   try {
     const parsed = JSON.parse(raw);
@@ -32,6 +42,33 @@ function mapSubmissionRow(row: SubmissionRow): SubmissionRecord {
     answers: parseAnswersJson(row.answersJson),
     submittedAt: row.submittedAt,
   };
+}
+
+/**
+ * Flattens a stored answer into a CSV-safe string. Ranking answers keep their
+ * order (joined by " > "), matrix answers become "Row: Column" pairs, and file
+ * uploads surface the file name so the export stays readable.
+ */
+function formatAnswerForCsv(entry: StoredAnswerEntry | undefined): string {
+  const value = entry?.value;
+  if (value === null || value === undefined || value === "") return "";
+
+  if (Array.isArray(value)) {
+    return entry?.type === "ranking" ? value.join(" > ") : value.join("; ");
+  }
+
+  if (typeof value === "object") {
+    // file_upload answer shape
+    if (typeof (value as { fileName?: unknown }).fileName === "string") {
+      return (value as { fileName: string }).fileName;
+    }
+    // matrix answer shape: { [rowLabel]: columnLabel }
+    return Object.entries(value as Record<string, string>)
+      .map(([row, column]) => `${row}: ${column}`)
+      .join("; ");
+  }
+
+  return String(value);
 }
 
 export class SubmissionsService {
@@ -78,7 +115,7 @@ export class SubmissionsService {
     totalSubmissions: number;
     latestSubmittedAt: number | null;
     dailyTimeline: DailySubmissionPoint[];
-    fields: FieldAnalyticsItem[];
+    fields: AnalyticsItem[];
   }> {
     await this.formsService.assertOwnedForm(ownerId, formId);
     const [activeFieldRows, submissionRows] = await Promise.all([
@@ -108,10 +145,15 @@ export class SubmissionsService {
       dayMap.entries()
     ).map(([date, count]) => ({ date, count }));
 
-    const analytics: FieldAnalyticsItem[] = parsedFields.map((field) => {
+    const analytics: AnalyticsItem[] = parsedFields.map((field) => {
       const counts = new Map<string, number>();
       let totalAnswered = 0;
       let ratingSum = 0;
+      // Ranking: sum of the position (0-based) each option was placed at.
+      const rankPositionSums = new Map<string, { sum: number; count: number }>();
+      // NPS promoters/detractors buckets.
+      let promoters = 0;
+      let detractors = 0;
 
       if (
         field.type === "single_choice" ||
@@ -126,6 +168,20 @@ export class SubmissionsService {
         const max = field.options.rating?.max ?? 5;
         for (let score = min; score <= max; score++) {
           counts.set(String(score), 0);
+        }
+      } else if (field.type === "nps") {
+        const min = field.options.nps?.min ?? 0;
+        const max = field.options.nps?.max ?? 10;
+        for (let score = min; score <= max; score++) {
+          counts.set(String(score), 0);
+        }
+      } else if (field.type === "ranking") {
+        for (const choice of field.options.choices ?? []) {
+          rankPositionSums.set(choice.label, { sum: 0, count: 0 });
+        }
+      } else if (field.type === "matrix") {
+        for (const column of field.options.matrix?.columns ?? []) {
+          counts.set(column.label, 0);
         }
       }
 
@@ -146,12 +202,16 @@ export class SubmissionsService {
           for (const item of value) {
             counts.set(item, (counts.get(item) ?? 0) + 1);
           }
-        } else if (field.type === "rating") {
+        } else if (field.type === "rating" || field.type === "nps") {
           const numeric = Number(value);
           if (!Number.isNaN(numeric)) {
-            ratingSum += numeric;
+            if (field.type === "rating") ratingSum += numeric;
             const key = String(numeric);
             counts.set(key, (counts.get(key) ?? 0) + 1);
+            if (field.type === "nps") {
+              if (numeric >= NPS_PROMOTER_MIN) promoters += 1;
+              else if (numeric <= NPS_DETRACTOR_MAX) detractors += 1;
+            }
           }
         } else if (
           field.type === "single_choice" ||
@@ -159,16 +219,66 @@ export class SubmissionsService {
         ) {
           const key = String(value);
           counts.set(key, (counts.get(key) ?? 0) + 1);
+        } else if (field.type === "ranking" && Array.isArray(value)) {
+          // value is the ranked labels from highest (index 0) to lowest.
+          value.forEach((label, index) => {
+            const key = String(label);
+            const bucket = rankPositionSums.get(key) ?? { sum: 0, count: 0 };
+            bucket.sum += index;
+            bucket.count += 1;
+            rankPositionSums.set(key, bucket);
+          });
+        } else if (
+          field.type === "matrix" &&
+          value !== null &&
+          typeof value === "object" &&
+          !Array.isArray(value)
+        ) {
+          // value is { [rowLabel]: columnLabel }; count choices per column.
+          for (const columnLabel of Object.values(
+            value as Record<string, string>
+          )) {
+            const key = String(columnLabel);
+            counts.set(key, (counts.get(key) ?? 0) + 1);
+          }
         }
       }
 
       const denominator = totalAnswered > 0 ? totalAnswered : 1;
-      const distribution = Array.from(counts.entries()).map(([label, count]) => ({
-        label,
-        count,
-        percentage:
-          totalAnswered > 0 ? Math.round((count / denominator) * 1000) / 10 : 0,
-      }));
+
+      // Ranking surfaces the average rank position per option (lower = better).
+      const distribution =
+        field.type === "ranking"
+          ? Array.from(rankPositionSums.entries())
+              .map(([label, { sum, count }]) => ({
+                label,
+                count,
+                averageRank: count > 0 ? sum / count : 0,
+              }))
+              .sort((a, b) => a.averageRank - b.averageRank)
+              .map((item) => ({
+                label: item.label,
+                count: item.count,
+                percentage:
+                  item.count > 0
+                    ? Math.round((item.averageRank / denominator) * 1000) / 10
+                    : 0,
+              }))
+          : Array.from(counts.entries()).map(([label, count]) => ({
+              label,
+              count,
+              percentage:
+                totalAnswered > 0
+                  ? Math.round((count / denominator) * 1000) / 10
+                  : 0,
+            }));
+
+      const npsScore =
+        field.type === "nps" && totalAnswered > 0
+          ? Math.round(
+              ((promoters - detractors) / totalAnswered) * 100 * 10
+            ) / 10
+          : undefined;
 
       return {
         fieldId: field.id,
@@ -178,6 +288,7 @@ export class SubmissionsService {
         ...(field.type === "rating" && totalAnswered > 0
           ? { averageRating: Math.round((ratingSum / totalAnswered) * 100) / 100 }
           : {}),
+        ...(npsScore !== undefined ? { npsScore } : {}),
         distribution,
       };
     });
@@ -232,11 +343,7 @@ export class SubmissionsService {
       new Date(sub.submittedAt).toISOString(),
       sub.respondentName ?? "",
       sub.respondentEmail ?? "",
-      ...columns.map((col) => {
-        const val = sub.answers[col.id]?.value;
-        if (val === null || val === undefined) return "";
-        return Array.isArray(val) ? val.join("; ") : val;
-      }),
+      ...columns.map((col) => formatAnswerForCsv(sub.answers[col.id])),
     ]);
 
     return {

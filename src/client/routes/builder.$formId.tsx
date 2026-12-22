@@ -27,6 +27,8 @@ import { BuilderInspector } from "@/client/features/builder/components/builder-i
 import { Button } from "@/client/components/ui/button";
 import { Badge } from "@/client/components/ui/badge";
 import { Skeleton } from "@/client/components/ui/skeleton";
+import type { AiGeneratedForm } from "@/shared/schemas/ai.schema";
+import { AiGenerateFormDialog } from "@/client/features/ai/components/ai-generate-form-dialog";
 import {
   Select,
   SelectContent,
@@ -67,6 +69,7 @@ function BuilderPage() {
   const redo = useBuilderStore((s) => s.redo);
   const hydrate = useBuilderStore((s) => s.hydrate);
   const updateMeta = useBuilderStore((s) => s.updateMeta);
+  const replaceFieldsDraft = useBuilderStore((s) => s.replaceFields);
   const setPreviewMode = useBuilderStore((s) => s.setPreviewMode);
   const markSaved = useBuilderStore((s) => s.markSaved);
   const reset = useBuilderStore((s) => s.reset);
@@ -120,6 +123,8 @@ function BuilderPage() {
               placeholder: f.placeholder,
               options: f.options,
               validation: f.validation,
+              logic: f.logic,
+              pipeFrom: f.pipeFrom,
               isRequired: f.isRequired,
             })),
           });
@@ -196,6 +201,35 @@ function BuilderPage() {
       void saveChanges();
     }, 0);
   };
+
+  /**
+   * Applies an AI-generated draft to the current form. The draft is only staged
+   * in the builder store so the owner can review and edit before saving.
+   */
+  const handleApplyAiDraft = React.useCallback(
+    (draft: AiGeneratedForm) => {
+      updateMeta({
+        title: draft.title.trim() || form?.title || "Untitled Form",
+        description: draft.description,
+      });
+      replaceFieldsDraft(
+        draft.fields.map((field, index) => ({
+          id: crypto.randomUUID(),
+          position: index,
+          type: field.type,
+          label: field.label,
+          description: field.description,
+          placeholder: field.placeholder,
+          options: field.options,
+          validation: { format: "none" },
+          logic: { action: "show", conditions: [] },
+          pipeFrom: null,
+          isRequired: field.isRequired,
+        }))
+      );
+    },
+    [form?.title, replaceFieldsDraft, updateMeta]
+  );
 
   if (isLoading || (!form && !error)) {
     return (
@@ -371,7 +405,7 @@ function BuilderPage() {
                 </Badge>
                 <Badge variant="outline">
                   {form.requireGoogleLogin
-                    ? "Google Login Required (1:1)"
+                    ? "Google sign-in, one entry each"
                     : `Public (${form.settings.publicLimitMode})`}
                 </Badge>
                 <Badge variant="outline" className="capitalize">
@@ -440,6 +474,11 @@ function BuilderPage() {
               </div>
             </DialogContent>
           </Dialog>
+
+          <AiGenerateFormDialog
+            formId={form.id}
+            onApply={handleApplyAiDraft}
+          />
 
           <Button
             size="sm"

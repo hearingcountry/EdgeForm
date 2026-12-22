@@ -1,6 +1,6 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Database, SubmissionRow } from "../../database";
-import { submissions } from "../../database";
+import { fileUploads, submissions } from "../../database";
 
 export class SubmissionsRepository {
   constructor(private readonly db: Database) {}
@@ -77,5 +77,46 @@ export class SubmissionsRepository {
       )
       .returning({ id: submissions.id });
     return deleted.length > 0;
+  }
+
+  /**
+   * Returns the ids from `uploadIds` that belong to `formId` and are not yet
+   * linked to a submission. Used to reject forged/stale file references.
+   */
+  async findOwnedUnlinkedUploadIds(
+    formId: string,
+    uploadIds: string[]
+  ): Promise<string[]> {
+    if (uploadIds.length === 0) return [];
+    const rows = await this.db
+      .select({ id: fileUploads.id })
+      .from(fileUploads)
+      .where(
+        and(
+          eq(fileUploads.formId, formId),
+          inArray(fileUploads.id, uploadIds),
+          isNull(fileUploads.submissionId)
+        )
+      );
+    return rows.map((row) => row.id);
+  }
+
+  /** Links previously uploaded files to their final submission. */
+  async linkUploadsToSubmission(
+    formId: string,
+    submissionId: string,
+    uploadIds: string[]
+  ): Promise<void> {
+    if (uploadIds.length === 0) return;
+    await this.db
+      .update(fileUploads)
+      .set({ submissionId })
+      .where(
+        and(
+          eq(fileUploads.formId, formId),
+          inArray(fileUploads.id, uploadIds),
+          isNull(fileUploads.submissionId)
+        )
+      );
   }
 }

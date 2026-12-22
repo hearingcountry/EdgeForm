@@ -134,6 +134,22 @@ function DashboardPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  const allForms = formsData?.forms ?? [];
+
+  // Build 6 mini capsule bar values from actual forms (or balanced subtle bars if empty).
+  // This hook must stay above every early return below, otherwise React sees a
+  // different hook order between the loading and the loaded render.
+  const miniBarHeights = React.useMemo(() => {
+    if (allForms.length === 0) return [28, 42, 34, 58, 46, 36];
+    const recent = allForms.slice(0, 6);
+    const maxVal = Math.max(1, ...recent.map((f) => f.submissionCount));
+    const mapped = recent.map((f) =>
+      Math.max(18, Math.round((f.submissionCount / maxVal) * 100))
+    );
+    while (mapped.length < 6) mapped.push(18);
+    return mapped;
+  }, [allForms]);
+
   if (authLoading) {
     return (
       <div className="mx-auto max-w-[1280px] space-y-6 p-8">
@@ -199,7 +215,6 @@ function DashboardPage() {
     );
   }
 
-  const allForms = formsData?.forms ?? [];
   const stats = formsData?.stats ?? {
     totalForms: 0,
     publishedForms: 0,
@@ -261,18 +276,6 @@ function DashboardPage() {
       : 0;
   const firstName =
     auth.user.name?.trim().split(/\s+/)[0] || auth.user.email.split("@")[0];
-
-  // Build 6 mini capsule bar values from actual forms (or balanced subtle bars if empty)
-  const miniBarHeights = React.useMemo(() => {
-    if (allForms.length === 0) return [28, 42, 34, 58, 46, 36];
-    const recent = allForms.slice(0, 6);
-    const maxVal = Math.max(1, ...recent.map((f) => f.submissionCount));
-    const mapped = recent.map((f) =>
-      Math.max(18, Math.round((f.submissionCount / maxVal) * 100))
-    );
-    while (mapped.length < 6) mapped.push(18);
-    return mapped;
-  }, [allForms]);
 
   const renderFormOverflowMenu = (form: FormSummary) => (
     <DropdownMenu>
@@ -382,7 +385,7 @@ function DashboardPage() {
                 </span>
               </div>
               <p className="text-[14px] text-muted-foreground">
-                Build interactive forms, keep entries verified 1:1, and read
+                Build interactive forms, keep entries verified, and read
                 live response trends in one bright workspace.
               </p>
             </div>
@@ -812,7 +815,7 @@ function DashboardPage() {
                                         icon={Shield01Icon}
                                         className="size-3"
                                       />
-                                      1:1 Google
+                                      Verified
                                     </span>
                                   )}
                                 </div>
@@ -1010,7 +1013,7 @@ function DashboardPage() {
                                       </Badge>
                                       {form.requireGoogleLogin && (
                                         <span className="rounded-md bg-[#f3ecff] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#7c3aed] dark:bg-violet-500/18 dark:text-violet-300">
-                                          1:1
+                                          Verified
                                         </span>
                                       )}
                                     </div>
