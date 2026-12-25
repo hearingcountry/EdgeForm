@@ -64,8 +64,8 @@ export function ResponsesAnalytics({
                 <CardTitle className="text-sm">
                   Submissions — Last 14 Days
                 </CardTitle>
-                <CardDescription className="text-xs">
-                  Daily UTC submission count recorded in D1
+                <CardDescription className="text-xs tabular-nums">
+                  {dailyTimeline[0]?.date} to {dailyTimeline.at(-1)?.date} (UTC days)
                 </CardDescription>
               </div>
               <Badge variant="secondary" className="font-mono tabular-nums">
@@ -113,6 +113,10 @@ export function ResponsesAnalytics({
           </CardContent>
         </Card>
       )}
+
+      <p className="text-xs text-muted-foreground tabular-nums">
+        Breakdowns cover all {totalSubmissions} responses, not only the last 14 days.
+      </p>
 
       {visualizable.length === 0 ? (
         <Card>

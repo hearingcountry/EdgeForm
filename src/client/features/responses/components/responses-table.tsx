@@ -113,7 +113,7 @@ export function ResponsesTable({
           />
         </div>
         <p className="text-xs text-muted-foreground tabular-nums">
-          Showing {filtered.length} of {total} total responses
+          Showing {filtered.length} of {submissions.length} on this page · {total} total responses
         </p>
       </div>
 

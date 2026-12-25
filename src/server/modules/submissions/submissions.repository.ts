@@ -2,6 +2,9 @@ import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import type { Database, SubmissionRow } from "../../database";
 import { fileUploads, forms, submissions } from "../../database";
 
+// shortcut: 500 rows per read is not measured against D1's result-size limit on remote D1, raise it or read in one query after that measurement.
+const EXPORT_PAGE_SIZE = 500;
+
 export class SubmissionsRepository {
   constructor(private readonly db: Database) {}
 
@@ -14,7 +17,8 @@ export class SubmissionsRepository {
         .select()
         .from(submissions)
         .where(eq(submissions.formId, formId))
-        .orderBy(desc(submissions.submittedAt))
+        // id breaks ties between equal timestamps so pages never repeat or skip a row.
+        .orderBy(desc(submissions.submittedAt), desc(submissions.id))
         .limit(options.limit)
         .offset(options.offset),
       this.db
@@ -29,12 +33,25 @@ export class SubmissionsRepository {
     };
   }
 
+  /** Reads every response in keyset pages, so each query stays bounded and the order is stable. */
   async listAllByForm(formId: string): Promise<SubmissionRow[]> {
-    return this.db
-      .select()
-      .from(submissions)
-      .where(eq(submissions.formId, formId))
-      .orderBy(desc(submissions.submittedAt));
+    const rows: SubmissionRow[] = [];
+    let cursor: { submittedAt: number; id: string } | null = null;
+    for (;;) {
+      const page: SubmissionRow[] = await this.db
+        .select()
+        .from(submissions)
+        .where(and(
+          eq(submissions.formId, formId),
+          cursor ? sql`(${submissions.submittedAt}, ${submissions.id}) < (${cursor.submittedAt}, ${cursor.id})` : undefined
+        ))
+        .orderBy(desc(submissions.submittedAt), desc(submissions.id))
+        .limit(EXPORT_PAGE_SIZE);
+      rows.push(...page);
+      const last = page[page.length - 1];
+      if (page.length < EXPORT_PAGE_SIZE || !last) return rows;
+      cursor = { submittedAt: last.submittedAt, id: last.id };
+    }
   }
 
   async findByDedupeKey(
