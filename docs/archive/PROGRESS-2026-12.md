@@ -98,3 +98,4 @@ Endpoint baru yang ditambahkan:
 ## Log sesi lama (dipindahkan dari PROGRESS.md)
 
 - 2026-12-22 — Menguji Form Pintar, funnel, otomasi, AI simulasi dan R2 lokal.
+- 2026-12-25 — Memindahkan status E1–E5 dan F1–F5 ke paket roadmap dan mengarsipkan catatan sebelumnya.
