@@ -63,6 +63,11 @@ export function AiSummaryCard({ formId, hasResponses = true }: AiSummaryCardProp
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
+            {summary?.stale && (
+              <Badge variant="warning" className="text-[10px]">
+                Usang
+              </Badge>
+            )}
             {summary && (
               <Badge variant="secondary" className="font-mono text-[10px]">
                 {summary.provider}
@@ -95,9 +100,35 @@ export function AiSummaryCard({ formId, hasResponses = true }: AiSummaryCardProp
             <Skeleton className="h-4 w-4/5" />
           </div>
         ) : summary ? (
-          <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
-            {summary.summary}
-          </p>
+          <>
+            <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
+              {summary.summary}
+            </p>
+            <div className="mt-3 space-y-1 border-t border-border pt-3 text-xs text-muted-foreground">
+              {summary.coverage ? (
+                <>
+                  <p>
+                    Dibuat dari {summary.coverage.sampleSize} respons (
+                    {summary.coverage.answerCount} jawaban). Form memiliki{" "}
+                    {summary.coverage.responseCount} respons saat dibuat.
+                  </p>
+                  <p className="break-words">
+                    Field:{" "}
+                    {summary.coverage.fieldLabels.length > 0
+                      ? summary.coverage.fieldLabels.join(", ")
+                      : "tidak ada jawaban yang dipakai"}
+                  </p>
+                </>
+              ) : (
+                <p>Cakupan tidak tercatat untuk ringkasan lama.</p>
+              )}
+              {summary.stale && (
+                <p role="status" className="text-foreground">
+                  Respons berubah sejak ringkasan dibuat. Ringkas ulang untuk memperbarui.
+                </p>
+              )}
+            </div>
+          </>
         ) : (
           <p className="text-xs leading-relaxed text-muted-foreground">
             {hasResponses

@@ -94,3 +94,7 @@ Endpoint baru yang ditambahkan:
 ## Riwayat plan
 
 - 2026-12-17 s.d. 18 — Fondasi MVP v1.0 EdgeForm (modular monolith Cloudflare Worker + D1, Form Studio, Dual-Mode Player, Analytics/Export) & iterasi desain Luminous Tactile Studio + Audit UX/Responsive selesai.
+
+## Log sesi lama (dipindahkan dari PROGRESS.md)
+
+- 2026-12-22 — Menguji Form Pintar, funnel, otomasi, AI simulasi dan R2 lokal.

@@ -46,6 +46,7 @@ export interface FunnelAnalytics {
   opened: number;
   started: number;
   completed: number;
+  /** Sessions that left without submitting and did not come back to answer. */
   abandoned: number;
   /** opened -> started conversion, in percent with 1 decimal. */
   openToStartRate: number;
@@ -56,4 +57,12 @@ export interface FunnelAnalytics {
   steps: FunnelStepBreakdown[];
   firstEventAt: number | null;
   lastEventAt: number | null;
+  /** Stored responses for the form (server truth). */
+  submissions: number;
+  /**
+   * submissions - completed. Positive: responses with no tracked completion
+   * (failed or blocked telemetry). Negative: completions with no stored response
+   * (responses deleted after submission, or a client-reported completion).
+   */
+  submissionGap: number;
 }

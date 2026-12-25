@@ -78,11 +78,30 @@ export const summarizeRequestSchema = z.object({
 });
 export type SummarizeRequest = z.infer<typeof summarizeRequestSchema>;
 
+/** What the summary was built from, recorded when it was generated. */
+export const aiSummaryCoverageSchema = z.object({
+  /** Stored responses for the form at generation time. */
+  responseCount: z.number().int().min(0),
+  /** Newest submission time at generation time, or null when there were none. */
+  latestSubmittedAt: z.number().nullable(),
+  /** Responses sent to the model. */
+  sampleSize: z.number().int().min(0),
+  /** Answers sent to the model after the cap. */
+  answerCount: z.number().int().min(0),
+  /** Labels of the fields that contributed answers, in first-seen order. */
+  fieldLabels: z.array(z.string()),
+});
+export type AiSummaryCoverage = z.infer<typeof aiSummaryCoverageSchema>;
+
 export const aiSummarySchema = z.object({
   summary: z.string().max(8000),
   generatedAt: z.number(),
   provider: z.string(),
   model: z.string(),
+  /** Absent on summaries generated before coverage was recorded. */
+  coverage: aiSummaryCoverageSchema.optional(),
+  /** Set on read: true when responses changed after the summary was generated. */
+  stale: z.boolean().optional(),
 });
 export type AiSummary = z.infer<typeof aiSummarySchema>;
 

@@ -4,16 +4,16 @@
 
 Ringkasan semua paket. Detail, checklist, dan bukti ada di [docs/roadmap](docs/roadmap/README.md).
 
-Berdasarkan berkas paket per 2026-12-25. Kriteria selesai: **14/36** (39%).
+Berdasarkan berkas paket per 2026-12-25. Kriteria selesai: **19/36** (53%).
 
 ## Ringkasan per status
 
 | Status | Paket |
 |---|---|
 | Backlog | 5 |
-| In Progress | 6 |
+| In Progress | 5 |
 | Blocked | 0 |
-| Review | 0 |
+| Review | 1 |
 | Done | 2 |
 | Paused | 0 |
 | Cancelled | 0 |
@@ -28,7 +28,7 @@ Kriteria 2/2 · ██████████ · 100%
 
 ## Fase 2: Form Pintar dan pengalaman pengguna
 
-Kriteria 9/15 · ██████░░░░ · 60%
+Kriteria 12/15 · ████████░░ · 80%
 
 | Paket | Judul | Status | Deployment | Kriteria | Branch |
 |---|---|---|---|---|---|
@@ -36,18 +36,18 @@ Kriteria 9/15 · ██████░░░░ · 60%
 | [P02](docs/roadmap/P02-dark-mode.md) | Audit mode gelap | Backlog | — | 0/2 | — |
 | [P05](docs/roadmap/P05-save-publish.md) | Simpan dan terbitkan versi yang konsisten | In Progress | — | 2/3 | `main` |
 | [P06](docs/roadmap/P06-access-files.md) | Akses pemilik dan siklus hidup lampiran | In Progress | — | 4/4 | `main` |
-| [P09](docs/roadmap/P09-funnel.md) | Akurasi funnel dan cakupan ringkasan AI | In Progress | — | 0/3 | `main` |
+| [P09](docs/roadmap/P09-funnel.md) | Akurasi funnel dan cakupan ringkasan AI | Review | — | 3/3 | `main` |
 
 ## Fase 3: Produksi dan integrasi
 
-Kriteria 3/19 · ██░░░░░░░░ · 16%
+Kriteria 5/19 · ███░░░░░░░ · 26%
 
 | Paket | Judul | Status | Deployment | Kriteria | Branch |
 |---|---|---|---|---|---|
 | [P03](docs/roadmap/P03-cloudflare.md) | Deploy pertama ke Cloudflare | Backlog | — | 0/2 | — |
 | [P04](docs/roadmap/P04-integrasi.md) | Verifikasi integrasi produksi | Backlog | — | 0/3 | — |
 | [P07](docs/roadmap/P07-deploy-template.md) | Template Deploy to Cloudflare | In Progress | — | 1/3 | `main` |
-| [P08](docs/roadmap/P08-scale.md) | Dashboard, analitik dan ekspor sesuai batas D1 | In Progress | — | 0/3 | `main` |
+| [P08](docs/roadmap/P08-scale.md) | Dashboard, analitik dan ekspor sesuai batas D1 | In Progress | — | 2/3 | `main` |
 | [P10](docs/roadmap/P10-hosted.md) | Pilot hosted dengan pemilik terisolasi | In Progress | — | 2/3 | `main` |
 | [P11](docs/roadmap/P11-deliveries.md) | Pengiriman webhook dan email yang dapat dipulihkan | Backlog | — | 0/2 | — |
 | [P12](docs/roadmap/P12-portable-forms.md) | Eksperimen ekspor dan impor desain form | Backlog | — | 0/3 | — |

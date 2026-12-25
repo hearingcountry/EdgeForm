@@ -67,6 +67,12 @@ export function FunnelAnalytics({ formId }: FunnelAnalyticsProps) {
   ];
 
   const maxValue = Math.max(1, ...stages.map((stage) => stage.value));
+  const gapNote =
+    data.submissionGap > 0
+      ? `${data.submissionGap} kiriman tanpa sesi terlacak (telemetri gagal atau diblokir browser).`
+      : data.submissionGap < 0
+        ? `${-data.submissionGap} sesi selesai tanpa kiriman tersimpan (respons dihapus).`
+        : "Sesi selesai cocok dengan kiriman tersimpan.";
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -137,6 +143,12 @@ export function FunnelAnalytics({ formId }: FunnelAnalyticsProps) {
               <p className="text-[11px] text-muted-foreground">Mulai → selesai</p>
             </div>
           </div>
+
+          <p className="border-t border-border pt-3 text-[11px] leading-relaxed text-muted-foreground">
+            {data.submissions} kiriman tersimpan. {gapNote} Preview builder dan
+            form draft tidak dihitung. Tab yang kembali dan lanjut menjawab tidak
+            dihitung berhenti.
+          </p>
         </div>
       </section>
 

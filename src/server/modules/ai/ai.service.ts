@@ -14,8 +14,10 @@ import {
 import {
   AI_FIELD_TYPES,
   aiGeneratedFormSchema,
+  aiSummaryCoverageSchema,
   type AiGeneratedForm,
   type AiSummary,
+  type AiSummaryCoverage,
   type GenerateFormRequest,
   type SummarizeRequest,
 } from "@/shared/schemas/ai.schema";
@@ -267,11 +269,13 @@ export function deserializeSummary(
   try {
     const parsed = JSON.parse(raw) as Partial<AiSummary>;
     if (typeof parsed.summary === "string") {
+      const coverage = aiSummaryCoverageSchema.safeParse(parsed.coverage);
       return {
         summary: parsed.summary,
         generatedAt: parsed.generatedAt ?? fallback.generatedAt,
         provider: parsed.provider ?? fallback.provider,
         model: parsed.model ?? fallback.model,
+        coverage: coverage.success ? coverage.data : undefined,
       };
     }
   } catch {
@@ -283,6 +287,21 @@ export function deserializeSummary(
     provider: fallback.provider,
     model: fallback.model,
   };
+}
+
+/**
+ * True when the stored responses no longer match the snapshot taken at
+ * generation. A summary without a snapshot cannot be checked, so it counts as stale.
+ */
+export function isSummaryStale(
+  coverage: AiSummaryCoverage | undefined,
+  current: { responseCount: number; latestSubmittedAt: number | null }
+): boolean {
+  if (!coverage) return true;
+  return (
+    coverage.responseCount !== current.responseCount ||
+    coverage.latestSubmittedAt !== current.latestSubmittedAt
+  );
 }
 
 export interface AiProviderBindings {
@@ -410,6 +429,7 @@ export class AiService {
       );
     }
 
+    const stats = await this.repo.getSubmissionStats(formId);
     const submissionRows =
       input.submissionIds.length > 0
         ? await this.repo.listSubmissionsByIds(formId, input.submissionIds)
@@ -447,10 +467,17 @@ export class AiService {
       generatedAt: Date.now(),
       provider: result.provider,
       model: result.model,
+      coverage: {
+        responseCount: stats.responseCount,
+        latestSubmittedAt: stats.latestSubmittedAt,
+        sampleSize: submissionRows.length,
+        answerCount: answers.length,
+        fieldLabels: [...new Set(answers.map((answer) => answer.label))],
+      },
     };
 
     await this.repo.saveSummary(formId, serializeSummary(summary), summary.generatedAt);
-    return { summary };
+    return { summary: { ...summary, stale: false } };
   }
 
   async getSummary(
@@ -459,12 +486,16 @@ export class AiService {
   ): Promise<{ summary: AiSummary | null }> {
     const row = await this.assertOwnedForm(ownerId, formId);
     const config = parseAiConfigJson(row.aiJson);
-    const summary = deserializeSummary(row.aiSummary, {
+    const stored = deserializeSummary(row.aiSummary, {
       provider: config.provider,
       model: config.model || "",
       generatedAt: row.aiSummaryGeneratedAt ?? 0,
     });
-    return { summary };
+    if (!stored) return { summary: null };
+    const current = await this.repo.getSubmissionStats(formId);
+    return {
+      summary: { ...stored, stale: isSummaryStale(stored.coverage, current) },
+    };
   }
 
   private providerAvailable(provider: AiProvider): boolean {

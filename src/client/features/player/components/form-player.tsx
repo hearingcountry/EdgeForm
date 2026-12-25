@@ -268,7 +268,7 @@ export function FormPlayer({
     try {
       // Use the same answer snapshot as the on-screen conditions. The server
       // stores only visible answers and configured hidden values.
-      const result = await api.player.submit(form.slug, mergedAnswers);
+      const result = await api.player.submit(form.slug, mergedAnswers, funnelVisitorKey ?? undefined);
       if (
         !form.requireGoogleLogin &&
         form.settings.publicLimitMode === "browser"
@@ -280,8 +280,8 @@ export function FormPlayer({
         }
       }
       completeSubmission(result.thankYouScreen);
+      // The server records "submitted" from the vid on the submit request.
       submittedRef.current = true;
-      trackFunnel("submitted");
     } catch (err) {
       if (err instanceof ApiClientError) {
         const fieldErrors = err.details?.fieldErrors as
@@ -315,7 +315,7 @@ export function FormPlayer({
     mergedAnswers,
     onRefresh,
     setErrors,
-    trackFunnel,
+    funnelVisitorKey,
     visibleFields,
   ]);
 

@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, count, desc, eq, inArray, max } from "drizzle-orm";
 import type { Database, FormRow, SubmissionRow } from "../../database";
 import { forms, submissions } from "../../database";
 
@@ -44,6 +44,20 @@ export class AiRepository {
         and(eq(submissions.formId, formId), inArray(submissions.id, ids))
       )
       .orderBy(desc(submissions.submittedAt));
+  }
+
+  /** Response count and newest submission time, read in one aggregate query. */
+  async getSubmissionStats(
+    formId: string
+  ): Promise<{ responseCount: number; latestSubmittedAt: number | null }> {
+    const rows = await this.db
+      .select({ total: count(), latest: max(submissions.submittedAt) })
+      .from(submissions)
+      .where(eq(submissions.formId, formId));
+    return {
+      responseCount: rows[0]?.total ?? 0,
+      latestSubmittedAt: rows[0]?.latest ?? null,
+    };
   }
 
   async saveConfig(formId: string, aiJson: string): Promise<void> {

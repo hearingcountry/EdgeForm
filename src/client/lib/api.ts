@@ -172,12 +172,12 @@ export const api = {
   player: {
     getBySlug: (slug: string) =>
       request<PublicFormPayload>(`/api/f/${encodeURIComponent(slug)}`),
-    submit: (slug: string, answers: Record<string, AnswerValue>) =>
+    submit: (slug: string, answers: Record<string, AnswerValue>, visitorKey?: string) =>
       request<{
         submissionId: string;
         submittedAt: number;
         thankYouScreen: FormSettings["thankYouScreen"];
-      }>(`/api/f/${encodeURIComponent(slug)}/submit`, {
+      }>(`/api/f/${encodeURIComponent(slug)}/submit${visitorKey ? `?vid=${encodeURIComponent(visitorKey)}` : ""}`, {
         method: "POST",
         body: JSON.stringify({ answers }),
       }),

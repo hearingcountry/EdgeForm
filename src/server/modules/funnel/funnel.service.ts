@@ -33,16 +33,21 @@ function rate(numerator: number, denominator: number): number {
 /**
  * Pure funnel aggregation. Kept free of I/O so the drop-off maths can be unit
  * tested directly. Milestones are deduped per session, and question-level steps
- * are derived from the `fieldId` carried by the client milestones.
+ * are derived from the `fieldId` carried by the client milestones. `submissionCount`
+ * is the number of stored responses (server truth) used to reconcile `completed`.
  */
 export function computeFunnelAnalytics(
   fieldRows: FunnelFieldInput[],
-  events: FunnelEventInput[]
+  events: FunnelEventInput[],
+  submissionCount: number
 ): FunnelAnalytics {
   interface SessionAgg {
     events: Set<FunnelEventType>;
     /** Question ids the session was seen on (from started/abandoned rows). */
     fields: Set<string>;
+    /** Latest abandon and latest opened/started row, to tell a final exit from a return. */
+    lastAbandonAt: number | null;
+    lastActivityAt: number | null;
   }
 
   const sessions = new Map<string, SessionAgg>();
@@ -52,11 +57,21 @@ export function computeFunnelAnalytics(
   for (const row of events) {
     let agg = sessions.get(row.sessionKey);
     if (!agg) {
-      agg = { events: new Set<FunnelEventType>(), fields: new Set<string>() };
+      agg = {
+        events: new Set<FunnelEventType>(),
+        fields: new Set<string>(),
+        lastAbandonAt: null,
+        lastActivityAt: null,
+      };
       sessions.set(row.sessionKey, agg);
     }
     agg.events.add(row.event);
     if (row.fieldId) agg.fields.add(row.fieldId);
+    if (row.event === "abandoned") {
+      agg.lastAbandonAt = Math.max(agg.lastAbandonAt ?? row.createdAt, row.createdAt);
+    } else if (row.event !== "submitted") {
+      agg.lastActivityAt = Math.max(agg.lastActivityAt ?? row.createdAt, row.createdAt);
+    }
 
     if (firstEventAt === null || row.createdAt < firstEventAt) {
       firstEventAt = row.createdAt;
@@ -73,8 +88,15 @@ export function computeFunnelAnalytics(
   for (const agg of sessions.values()) {
     if (agg.events.has("opened")) opened += 1;
     if (agg.events.has("started")) started += 1;
-    if (agg.events.has("submitted")) completed += 1;
-    else if (agg.events.has("abandoned")) abandoned += 1;
+    if (agg.events.has("submitted")) {
+      completed += 1;
+    } else if (
+      agg.lastAbandonAt !== null &&
+      (agg.lastActivityAt === null || agg.lastAbandonAt >= agg.lastActivityAt)
+    ) {
+      // A session that left and came back to keep answering is not a final exit.
+      abandoned += 1;
+    }
   }
 
   // Position of each question so we can tell whether a session "moved on".
@@ -128,6 +150,8 @@ export function computeFunnelAnalytics(
     steps,
     firstEventAt,
     lastEventAt,
+    submissions: submissionCount,
+    submissionGap: submissionCount - completed,
   };
 }
 
@@ -204,9 +228,10 @@ export class FunnelService {
       throw new ForbiddenException("You do not have access to this form.");
     }
 
-    const [fieldRows, eventRows] = await Promise.all([
+    const [fieldRows, eventRows, submissionCount] = await Promise.all([
       this.repo.getActiveFields(formId),
       this.repo.listEvents(formId),
+      this.repo.countSubmissions(formId),
     ]);
 
     return computeFunnelAnalytics(
@@ -216,7 +241,8 @@ export class FunnelService {
         event: row.event,
         fieldId: row.fieldId,
         createdAt: row.createdAt,
-      }))
+      })),
+      submissionCount
     );
   }
 }

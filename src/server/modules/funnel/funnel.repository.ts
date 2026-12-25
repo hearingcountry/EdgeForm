@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull } from "drizzle-orm";
 import type { Database, FieldRow, FormRow, FunnelEventRow } from "../../database";
-import { fields, forms, funnelEvents } from "../../database";
+import { fields, forms, funnelEvents, submissions } from "../../database";
 import type { FunnelEventType } from "@/shared/schemas/funnel.schema";
 
 /**
@@ -43,6 +43,15 @@ export class FunnelRepository {
       .from(funnelEvents)
       .where(eq(funnelEvents.formId, formId))
       .orderBy(desc(funnelEvents.createdAt));
+  }
+
+  /** Stored responses for the form, used to reconcile funnel completions. */
+  async countSubmissions(formId: string): Promise<number> {
+    const rows = await this.db
+      .select({ total: count() })
+      .from(submissions)
+      .where(eq(submissions.formId, formId));
+    return rows[0]?.total ?? 0;
   }
 
   /**
