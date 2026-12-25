@@ -1,13 +1,13 @@
 ---
 id: P09
 title: Akurasi funnel dan cakupan ringkasan AI
-status: Review
+status: Done
 priority: sedang
 phase: 2
 wave: 2
 depends_on: [P01]
 branch: main
-commits: ["f3ddb7f"]
+commits: ["f3ddb7f", "78565c0"]
 deployment: "—"
 updated: 2026-12-25
 ---

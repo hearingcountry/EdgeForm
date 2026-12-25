@@ -1,13 +1,13 @@
 ---
 id: P05
 title: Simpan dan terbitkan versi yang konsisten
-status: Review
+status: Done
 priority: tinggi
 phase: 2
 wave: 1
 depends_on: [P01]
 branch: main
-commits: ["c72075b"]
+commits: ["c72075b", "f1df0c1"]
 deployment: "—"
 updated: 2026-12-25
 ---

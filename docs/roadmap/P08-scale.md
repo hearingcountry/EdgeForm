@@ -1,13 +1,13 @@
 ---
 id: P08
 title: Dashboard, analitik dan ekspor sesuai batas D1
-status: Review
+status: Done
 priority: tinggi
 phase: 3
 wave: 1
 depends_on: [P01]
 branch: main
-commits: ["7f0e110"]
+commits: ["7f0e110", "3f4c18a"]
 deployment: "—"
 updated: 2026-12-25
 ---
