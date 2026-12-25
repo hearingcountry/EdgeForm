@@ -7,7 +7,7 @@ phase: 2
 wave: 2
 depends_on: [P01]
 branch: main
-commits: ["c72075b"]
+commits: ["f3ddb7f"]
 deployment: "—"
 updated: 2026-12-25
 ---
@@ -30,7 +30,7 @@ Bedakan kunjungan, jawaban dan kiriman terverifikasi.
 
 - **Dihitung** — Kunjungan ke rute publik, termasuk iframe yang memuat rute yang sama. Klien mengirim `opened`, `started` dan `abandoned` ke `POST /api/f/:slug/events`. Server mencatat `submitted` saat kiriman berhasil, dengan `vid` pada request submit. Jika browser memblokir `sessionStorage` (sering terjadi pada iframe lintas situs), kunjungan tidak dilacak tetapi kiriman tetap tersimpan. Selisih itu tampil sebagai kiriman tanpa sesi.
 - **Tidak dihitung** — Preview di builder (`embedded`) tidak mengirim event dan tidak menyimpan kiriman. Form draft diabaikan oleh server.
-- **Rekonsiliasi** — Panel funnel menampilkan `submissions` (kiriman tersimpan) dan `submissionGap` (kiriman dikurangi sesi selesai). Selisih positif berarti ada kiriman tanpa sesi terlacak, misalnya telemetri gagal atau diblokir. Selisih negatif berarti ada sesi selesai tanpa kiriman tersimpan, misalnya respons yang sudah dihapus. Endpoint `POST /events` masih menerima `submitted` dari klien mana pun. Selisih negatif adalah cara mendeteksinya.
+- **Rekonsiliasi** — Panel funnel menampilkan `submissions` (kiriman tersimpan) dan `submissionGap` (kiriman dikurangi sesi selesai). Selisih positif berarti ada kiriman tanpa sesi terlacak, misalnya telemetri gagal atau diblokir. Selisih negatif berarti ada sesi selesai tanpa kiriman tersimpan, misalnya respons yang sudah dihapus. Endpoint `POST /events` menolak `submitted` dari klien (400), sehingga `completed` hanya bertambah lewat jalur submit server. Klien yang mengirim submit sah dengan `vid` palsu tetap menambah `completed`. Selisih negatif adalah cara mendeteksinya.
 - **Tab kembali** — Sesi dihitung `abandoned` hanya jika milestone terakhirnya adalah `abandoned`. Sesi yang kembali dan masih menjawab tidak dihitung keluar akhir.
 
 ## Cakupan ringkasan AI
@@ -46,6 +46,7 @@ Bedakan kunjungan, jawaban dan kiriman terverifikasi.
 | c72075b | Regresi pindah tab lalu submit lulus. Analitik cabang, cakupan embed, dan ringkasan AI belum selesai. | [Tes funnel](../../tests/funnel-analytics.test.ts) |
 | Tab kembali, pertanyaan opsional, cabang, rekonsiliasi (unit) | `pnpm exec vitest run tests/funnel-analytics.test.ts`: 12/12 lulus | [Tes funnel](../../tests/funnel-analytics.test.ts) |
 | Rekonsiliasi kiriman tersimpan dan `vid` pada submit (integrasi, D1 shim Node) | `pnpm exec vitest run --config vitest.integration.config.ts tests/integration/funnel-reconciliation-api.test.ts`: lulus | [Tes integrasi](../../tests/integration/funnel-reconciliation-api.test.ts) |
+| Keputusan: `submitted` ditolak di `POST /events` (schema `funnelEventRequestSchema`), hanya jalur submit server yang mencatat selesai. Dipilih karena paling kecil; tidak ada perubahan skema D1. | `pnpm exec vitest run tests/funnel-analytics.test.ts`: 13/13 lulus. `pnpm exec vitest run --config vitest.integration.config.ts tests/integration/funnel-reconciliation-api.test.ts tests/integration/public-form-api.test.ts`: 10/10 lulus (400 untuk `submitted` palsu, `completed` tetap 0, lalu submit sah menjadikan 1) | [Tes funnel](../../tests/funnel-analytics.test.ts), [Tes integrasi](../../tests/integration/funnel-reconciliation-api.test.ts) |
 | Status usang dan cakupan (unit) | `pnpm exec vitest run tests/ai-summary-stale.test.ts`: lulus | [Tes usang](../../tests/ai-summary-stale.test.ts) |
 | Ringkasan usang setelah respons baru, lalu segar setelah ringkas ulang (integrasi, provider OpenAI-compatible tiruan) | `pnpm exec vitest run --config vitest.integration.config.ts tests/integration/ai-summary-stale-api.test.ts tests/integration/ai-api.test.ts`: 4/4 lulus | [Tes integrasi AI](../../tests/integration/ai-summary-stale-api.test.ts) |
 

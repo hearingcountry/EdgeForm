@@ -68,6 +68,17 @@ describe("Funnel reconciliation with stored submissions", () => {
       submissionGap: 1,
     });
 
+    // A client cannot report `submitted` itself: the events endpoint rejects it.
+    const forged = await harness.fetch(`/api/f/${form.slug}/events`, {
+      method: "POST",
+      body: JSON.stringify({ event: "submitted", visitorKey: "visitor-integrasi-01" }),
+    });
+    expect(forged.status).toBe(400);
+    const afterForged = await harness.fetch(`/api/forms/${form.id}/funnel`, {
+      cookie: adminCookie,
+    });
+    expect(afterForged.body).toMatchObject({ completed: 0, submissions: 1 });
+
     // A tracked submit records completion. The record is fire-and-forget, so poll.
     const tracked = await harness.fetch(
       `/api/f/${form.slug}/submit?vid=visitor-integrasi-01`,

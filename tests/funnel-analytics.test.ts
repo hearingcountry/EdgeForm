@@ -4,6 +4,7 @@ import {
   type FunnelEventInput,
   type FunnelFieldInput,
 } from "@/server/modules/funnel/funnel.service";
+import { funnelEventRequestSchema } from "@/shared/schemas/funnel.schema";
 
 const fields: FunnelFieldInput[] = [
   { id: "f1", label: "Nama" },
@@ -197,6 +198,14 @@ describe("Funnel analytics aggregation", () => {
       event("s2", "submitted"),
     ], 1);
     expect(deleted.submissionGap).toBe(-1);
+  });
+
+  it("rejects a client-sent submitted milestone so it cannot inflate completions", () => {
+    const body = { visitorKey: "visitor-test-01" };
+    expect(funnelEventRequestSchema.safeParse({ ...body, event: "submitted" }).success).toBe(false);
+    for (const event of ["opened", "started", "abandoned"]) {
+      expect(funnelEventRequestSchema.safeParse({ ...body, event }).success).toBe(true);
+    }
   });
 
   it("returns empty analytics when nothing was recorded", () => {
