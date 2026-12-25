@@ -1,13 +1,13 @@
 ---
 id: P09
 title: Akurasi funnel dan cakupan ringkasan AI
-status: Backlog
+status: In Progress
 priority: sedang
 phase: 2
 wave: 2
 depends_on: [P01]
-branch: null
-commits: []
+branch: main
+commits: ["c72075b"]
 deployment: "—"
 updated: 2026-12-25
 ---
@@ -30,4 +30,4 @@ Bedakan kunjungan, jawaban dan kiriman terverifikasi.
 
 | Pemeriksaan | Hasil | Bukti |
 |---|---|---|
-| Implementasi | Belum diverifikasi | — |
+| c72075b | Regresi pindah tab lalu submit lulus. Analitik cabang, cakupan embed, dan ringkasan AI belum selesai. | [Tes funnel](../../tests/funnel-analytics.test.ts) |

@@ -1,13 +1,13 @@
 ---
 id: P07
 title: Template Deploy to Cloudflare
-status: Backlog
+status: In Progress
 priority: tinggi
 phase: 3
 wave: 1
 depends_on: [P01]
-branch: null
-commits: []
+branch: main
+commits: ["c72075b"]
 deployment: "—"
 updated: 2026-12-25
 ---
@@ -22,7 +22,7 @@ Siapkan template yang dapat dijalankan dari akun bersih. Uji remote hanya dalam 
 
 ## Kriteria selesai
 
-- [ ] Template membedakan konfigurasi lokal dan produksi. Migrasi menggunakan binding DB dan mendahului aktivasi.
+- [x] Template membedakan konfigurasi lokal dan produksi. Migrasi menggunakan binding DB dan mendahului aktivasi.
 - [ ] Uji akun bersih dengan nama DB berbeda hingga login pemilik, publikasi, submit dan ekspor tanpa provider opsional.
 - [ ] Ulangi deploy tanpa kehilangan data atau mengganti secret. Dokumentasikan callback OAuth, pemulihan dan waktu nyata.
 
@@ -30,4 +30,4 @@ Siapkan template yang dapat dijalankan dari akun bersih. Uji remote hanya dalam 
 
 | Pemeriksaan | Hasil | Bukti |
 |---|---|---|
-| Implementasi | Belum diverifikasi | — |
+| c72075b | Build bersih, migrasi D1 lokal dan Wrangler dry-run lulus. Perintah template perlu dipilih di wizard. Uji akun Cloudflare dan callback Google masih terbuka. | [Panduan](../../README.md#deploy-to-cloudflare) |

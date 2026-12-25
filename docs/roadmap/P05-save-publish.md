@@ -1,13 +1,13 @@
 ---
 id: P05
 title: Simpan dan terbitkan versi yang konsisten
-status: Backlog
+status: In Progress
 priority: tinggi
 phase: 2
 wave: 1
 depends_on: [P01]
-branch: null
-commits: []
+branch: main
+commits: ["c72075b"]
 deployment: "—"
 updated: 2026-12-25
 ---
@@ -22,12 +22,12 @@ Pertahankan edit terbaru meski respons jaringan datang terlambat.
 
 ## Kriteria selesai
 
-- [ ] Tes simpan B lalu edit C membuktikan C tetap ada dan tersimpan setelah refresh.
-- [ ] Publikasi yang gagal tidak mengubah versi publik. Dua tab tidak saling menimpa tanpa pemberitahuan.
+- [x] Tes simpan B lalu edit C membuktikan C tetap ada dan tersimpan setelah refresh.
+- [x] Publikasi yang gagal tidak mengubah versi publik. Dua tab tidak saling menimpa tanpa pemberitahuan.
 - [ ] Uji pemulihan draf saat versi atau akun berubah dan ekspor jawaban lama.
 
 ## Bukti verifikasi
 
 | Pemeriksaan | Hasil | Bukti |
 |---|---|---|
-| Implementasi | Belum diverifikasi | — |
+| c72075b | Tes revisi, pemuatan ulang dari API dan rollback lulus. Verifikasi dua tab nyata, draf lintas akun dan ekspor historis masih terbuka. | [Tes revisi](../../tests/integration/release.test.ts) |

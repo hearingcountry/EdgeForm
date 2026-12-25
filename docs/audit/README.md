@@ -2,6 +2,8 @@
 
 25 Desember 2026 · Basis aplikasi `aee3305` · [Riset produk](market.md) · [Rancangan deploy dan hosted](delivery.md) · [Roadmap](../../ROADMAP.md)
 
+> Laporan ini merekam kondisi sebelum perubahan. Pada `c72075b`, simulasi ulang F01 menghasilkan C dan metaDirty true, F09 menghasilkan 1 selesai dan 0 keluar, serta F08 menghasilkan 1, 2, 1 parameter pada semua ukuran yang diuji. Lihat [dashboard terbaru](../../PROGRESS.md) untuk cakupan dan hal yang belum diuji.
+
 **Rekomendasi utama** — Amankan alur simpan → terbitkan → terima respons → ekspor. Setelah itu uji template Cloudflare dengan akun bersih dan pilot hosted tertutup. Fitur pembeda yang paling layak diuji adalah membuat form di layanan EdgeForm lalu memindahkan desain ke Worker milik sendiri tanpa merakit ulang logika.
 
 | Jalur | Keadaan sekarang | Batas rilis |

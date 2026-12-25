@@ -1,13 +1,13 @@
 ---
 id: P08
 title: Dashboard, analitik dan ekspor sesuai batas D1
-status: Backlog
+status: In Progress
 priority: tinggi
 phase: 3
 wave: 1
 depends_on: [P01]
-branch: null
-commits: []
+branch: main
+commits: ["c72075b"]
 deployment: "—"
 updated: 2026-12-25
 ---
@@ -30,4 +30,4 @@ Jaga agar biaya dan ukuran pemrosesan mengikuti rentang yang diminta.
 
 | Pemeriksaan | Hasil | Bukti |
 |---|---|---|
-| Implementasi | Belum diverifikasi | — |
+| c72075b | Subquery owner menghasilkan maksimum dua parameter hingga 101 form milik satu akun. Uji gabungan dua pemilik pada skala tersebut dan ekspor besar masih terbuka. | [Simulasi](../audit/reproduce.mjs) |

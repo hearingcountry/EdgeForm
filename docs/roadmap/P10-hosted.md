@@ -1,13 +1,13 @@
 ---
 id: P10
 title: Pilot hosted dengan pemilik terisolasi
-status: Backlog
+status: In Progress
 priority: sedang
 phase: 3
 wave: 2
 depends_on: [P05, P06, P08]
-branch: null
-commits: []
+branch: main
+commits: ["c72075b"]
 deployment: "—"
 updated: 2026-12-25
 ---
@@ -22,12 +22,12 @@ Uji pembuat mandiri secara terbatas tanpa membuka admin instalasi ke semua pengg
 
 ## Kriteria selesai
 
-- [ ] Tampilkan pilihan layanan dan instalasi mandiri yang sesuai kemampuan aktual. Pengguna undangan mendapat langkah berikut yang jelas.
-- [ ] Dua pemilik dapat menerbitkan form masing-masing. Uji isolasi respons, file, analitik, ekspor dan konfigurasi.
+- [x] Tampilkan pilihan layanan dan instalasi mandiri yang sesuai kemampuan aktual. Pengguna undangan mendapat langkah berikut yang jelas.
+- [x] Dua pemilik dapat menerbitkan form masing-masing. Uji isolasi respons, file, analitik, ekspor dan konfigurasi.
 - [ ] Terapkan batas pemakaian, laporan penyalahgunaan, penghapusan akun, pemulihan dan pemantauan sebelum pendaftaran terbuka.
 
 ## Bukti verifikasi
 
 | Pemeriksaan | Hasil | Bukti |
 |---|---|---|
-| Implementasi | Belum diverifikasi | — |
+| c72075b | Pilot terbatas undangan. Uji dua pembuat, otorisasi dan batas jumlah form lulus. Batas bersifat lunak. Penanganan laporan dan penghapusan akun masih manual. | [Tes pilot](../../tests/integration/release.test.ts) dan [operasi](../hosted-pilot.md) |
