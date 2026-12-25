@@ -100,7 +100,13 @@ function randomShortSuffix(): string {
 }
 
 export class FormsService {
-  constructor(private readonly formsRepo: FormsRepository) {}
+  constructor(private readonly formsRepo: FormsRepository, private readonly limit?: number) {}
+
+  private async checkCapacity(ownerId: string) {
+    if (this.limit && await this.formsRepo.countByOwner(ownerId) >= this.limit) {
+      throw new ConflictException("Hosted form limit reached. Remove an unused form first.", "FORM_LIMIT");
+    }
+  }
 
   async listOwnerForms(ownerId: string): Promise<{
     forms: FormSummary[];
@@ -157,6 +163,7 @@ export class FormsService {
   }
 
   async createForm(ownerId: string, input: CreateFormParsed): Promise<FormDetail> {
+    await this.checkCapacity(ownerId);
     const slug = input.slug
       ? await this.ensureUniqueSlug(input.slug)
       : await this.generateAvailableSlug(input.title);
@@ -197,7 +204,14 @@ export class FormsService {
     formId: string,
     input: UpdateFormInput
   ): Promise<FormDetail> {
-    await this.assertOwnedForm(ownerId, formId);
+    const current = await this.assertOwnedForm(ownerId, formId);
+    const conflict = () => new ConflictException(
+      "This form changed elsewhere. Copy your edits before reloading.",
+      "FORM_CHANGED"
+    );
+    if (input.expectedUpdatedAt !== undefined && current.updatedAt !== input.expectedUpdatedAt) {
+      throw conflict();
+    }
 
     const patch: Record<string, unknown> = {};
     if (input.title !== undefined) patch.title = input.title;
@@ -220,7 +234,17 @@ export class FormsService {
     if (input.status !== undefined) patch.status = input.status;
     if (input.closesAt !== undefined) patch.closesAt = input.closesAt;
 
-    await this.formsRepo.updateForm(formId, patch);
+    const [existing, count] = input.fields
+      ? await Promise.all([this.formsRepo.getAllFields(formId), this.formsRepo.countSubmissions(formId)])
+      : [[], 0] as const;
+    try {
+      await this.formsRepo.replaceFieldsAtomic(
+        formId, input.fields ?? [], [...existing], count > 0, { patch, expected: current.updatedAt }
+      );
+    } catch (error) {
+      if ((await this.assertOwnedForm(ownerId, formId)).updatedAt !== current.updatedAt) throw conflict();
+      throw error;
+    }
     return this.getOwnerFormDetail(ownerId, formId);
   }
 
@@ -247,6 +271,7 @@ export class FormsService {
   }
 
   async duplicateForm(ownerId: string, formId: string): Promise<FormDetail> {
+    await this.checkCapacity(ownerId);
     const source = await this.getOwnerFormDetail(ownerId, formId);
     const copyTitle = `${source.title} (Copy)`.slice(0, 160);
     const slug = await this.generateAvailableSlug(`${source.slug}-copy`);

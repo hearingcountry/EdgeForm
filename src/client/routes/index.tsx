@@ -73,14 +73,14 @@ const DEPLOY_STEPS = [
     num: "3",
     title: "Publish your live workspace",
     detail:
-      "Saves your admin emails securely and deploys the builder, API, and public form links together.",
+      "Set the allowed admin emails and register your Google OAuth callback before signing in.",
   },
 ] as const;
 
 const FAQ_ITEMS = [
   {
     q: "How is EdgeForm different from Google Forms and Typeform?",
-    a: "EdgeForm gives you both styles in one builder: a classic single page or one question at a time. You control the colors, fonts, logo, and cover, and responses live in your own Cloudflare database with no response cap set by EdgeForm. EdgeForm is an independent project and is not affiliated with Google or Typeform.",
+    a: "EdgeForm gives you both styles in one builder: a classic single page or one question at a time. You control the colors, fonts, logo, and cover, and you can choose an invited workspace or your own Cloudflare database. Hosted beta limits apply. EdgeForm is an independent project and is not affiliated with Google or Typeform.",
   },
   {
     q: "How does one response per Google account work?",
@@ -88,11 +88,11 @@ const FAQ_ITEMS = [
   },
   {
     q: "Can people who fill out my form open the admin dashboard?",
-    a: "No. Only email addresses listed in your admin allowlist can create forms, change settings, or view responses. Everyone else who signs in with Google can only complete published forms.",
+    a: "No. Only invited creators and administrators can create forms, change settings, or view responses. Everyone else who signs in with Google can only complete published forms.",
   },
   {
     q: "Do I need a paid server or separate backend to host EdgeForm?",
-    a: "No. The form builder, public form links, API, and database deploy together inside your own Cloudflare account and fit comfortably within Cloudflare's free tier.",
+    a: "No. The form builder, public form links, API, and database deploy together inside your own Cloudflare account and are subject to Cloudflare usage limits.",
   },
   {
     q: "What happens to existing responses if I edit or remove a question?",
@@ -111,7 +111,7 @@ function LandingPage() {
   const accent = PRIMARY_VIOLET_ACCENT;
 
   const user = auth?.user ?? null;
-  const isAdmin = user?.role === "admin";
+  const isAdmin = user?.role === "admin" || user?.role === "creator";
 
   return (
     <MotionConfig reducedMotion="user">
@@ -134,7 +134,7 @@ function LandingPage() {
                 <strong className="font-semibold text-[var(--ef-ink)]">
                   {user.email}
                 </strong>
-                . Ask your workspace owner to add your email to the admin list
+                . Ask your workspace owner to invite you as a creator
                 to create or manage forms.
               </span>{" "}
               <button
@@ -235,7 +235,7 @@ function LandingPage() {
             </div>
           </section>
 
-          {/* 6. Self-Host in Two Minutes (Pure Clean Canvas) */}
+          {/* 6. Cloudflare installation */}
           <section
             id="self-host"
             aria-labelledby="self-host-heading"
@@ -253,32 +253,18 @@ function LandingPage() {
                         id="self-host-heading"
                         className="text-[30px] leading-[1.1] font-medium tracking-[-0.028em] text-[var(--ef-ink)] sm:text-[40px]"
                       >
-                        Host it yourself in two minutes
+                        Run EdgeForm on Cloudflare
                       </h2>
                       <p className="max-w-[44ch] text-[15px] leading-[1.65] text-[var(--ef-muted)]">
-                        EdgeForm deploys cleanly onto your own Cloudflare free
-                        tier with zero response caps, zero monthly seats, and
-                        full ownership of every answer in D1.
+                        Deploy a Worker and D1 database to your account. You need a Git account, Cloudflare and Google OAuth credentials. Cloudflare usage limits apply.
                       </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-3 pt-2">
-                      {isAdmin ? (
-                        <Link
-                          to="/dashboard"
-                          className="ef-glossy-btn inline-flex h-11 rounded-xl px-5 text-[14px]"
-                        >
-                          Open dashboard
-                        </Link>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setSignInOpen(true)}
-                          className="ef-glossy-btn inline-flex h-11 rounded-xl px-5 text-[14px]"
-                        >
-                          Start building free
-                        </button>
-                      )}
+                      <a className="ef-glossy-btn inline-flex min-h-11 items-center rounded-xl px-5 text-sm"
+                         href="https://github.com/hearingcountry/EdgeForm#deploy-to-cloudflare">
+                        View deployment guide
+                      </a>
                     </div>
                   </div>
 

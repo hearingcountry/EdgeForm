@@ -218,7 +218,7 @@ export function LandingNavbar({ isAdmin, onSignIn }: LandingNavbarProps) {
                 onClick={onSignIn}
                 className="ef-glossy-btn hidden h-9 rounded-xl px-4 text-[13px] sm:inline-flex"
               >
-                Start building
+                Sign in
               </button>
             </>
           )}
@@ -289,7 +289,7 @@ export function LandingNavbar({ isAdmin, onSignIn }: LandingNavbarProps) {
                   }}
                   className="ef-glossy-btn flex h-10 w-full rounded-xl text-[14px]"
                 >
-                  Start building
+                  Sign in
                 </button>
               )}
             </div>

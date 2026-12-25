@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const userRoleSchema = z.enum(["admin", "respondent"]);
+export const userRoleSchema = z.enum(["admin", "creator", "respondent"]);
 export type UserRole = z.infer<typeof userRoleSchema>;
 
 export const userSchema = z.object({
@@ -15,6 +15,7 @@ export type User = z.infer<typeof userSchema>;
 
 export const authMeResponseSchema = z.object({
   user: userSchema.nullable(),
+  hosted: z.boolean().optional(),
   devAuthEnabled: z.boolean(),
   googleOAuthConfigured: z.boolean(),
 });

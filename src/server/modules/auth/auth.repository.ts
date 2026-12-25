@@ -1,7 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import type { Database, UserRow } from "../../database";
 import { sessions, users } from "../../database";
-import type { UserRole } from "@/shared/types";
 
 export class AuthRepository {
   constructor(private readonly db: Database) {}
@@ -29,7 +28,7 @@ export class AuthRepository {
     email: string;
     name: string;
     avatarUrl: string | null;
-    role: UserRole;
+    role: UserRow["role"];
   }): Promise<UserRow> {
     const normalizedEmail = input.email.trim().toLowerCase();
     const now = Date.now();

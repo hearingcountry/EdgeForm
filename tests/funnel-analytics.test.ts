@@ -21,6 +21,15 @@ function event(
 }
 
 describe("Funnel analytics aggregation", () => {
+  it("counts a returning session as completed even after a hidden-tab beacon", () => {
+    const result = computeFunnelAnalytics(fields, [
+      event("one", "opened"), event("one", "started", "f1"),
+      event("one", "abandoned", "f1"), event("one", "submitted"),
+    ]);
+    expect(result.completed).toBe(1);
+    expect(result.abandoned).toBe(0);
+  });
+
   it("counts unique visitors and dedupes repeated milestones per session", () => {
     const result = computeFunnelAnalytics(fields, [
       event("s1", "opened"),

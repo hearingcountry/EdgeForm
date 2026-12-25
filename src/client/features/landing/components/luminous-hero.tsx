@@ -118,9 +118,8 @@ export function LuminousHero({
           </h1>
 
           <p className="mt-6 max-w-[54ch] text-[16px] leading-[1.6] text-[var(--ef-muted)] sm:text-[17.5px]">
-            The next step after Google Forms and Typeform: quick to build,
-            enjoyable to answer, and fully yours. Your brand, your data, no
-            response caps.
+            Build a classic or conversational form. Sign in with an invitation,
+            or run EdgeForm in your own Cloudflare account.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
@@ -139,7 +138,7 @@ export function LuminousHero({
                 className="ef-glossy-btn inline-flex h-11 rounded-xl px-5 text-[14.5px]"
               >
                 <HugeiconsIcon icon={SparklesIcon} className="size-4" />
-                <span>Start building free</span>
+                <span>Sign in with an invite</span>
               </button>
             )}
 
@@ -151,13 +150,15 @@ export function LuminousHero({
                 icon={PlayCircleIcon}
                 className="size-4 text-[var(--ef-accent-ink)]"
               />
-              <span>Try the live builder</span>
+              <span>Try the demo</span>
             </a>
+            <a href="#self-host" className="inline-flex min-h-11 items-center px-2 text-sm font-medium underline underline-offset-4">Self-host on Cloudflare</a>
           </div>
         </div>
 
+        <p className="mt-8 text-center text-sm text-muted-foreground">Sample dashboard · Demo data</p>
         {/* Immediate Above-the-Fold 4-Card Living Widget Strip */}
-        <div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:mt-16 lg:grid-cols-4">
+        <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:mt-4 lg:grid-cols-4">
           {/* Widget 1: Completion Score Concentric Rings */}
           <div className="ef-soft-tray flex flex-col justify-between p-3">
             <div className="flex items-start justify-between px-1.5 pt-1">

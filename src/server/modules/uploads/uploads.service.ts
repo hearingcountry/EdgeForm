@@ -1,3 +1,4 @@
+import { PILOT } from "@/shared/pilot";
 import { UPLOAD_OBJECT_PREFIX, UploadsRepository } from "./uploads.repository";
 import type { FileUploadRow } from "../../database";
 import {
@@ -117,7 +118,8 @@ export interface UploadResult {
 export class UploadsService {
   constructor(
     private readonly repo: UploadsRepository,
-    private readonly bucket?: Pick<R2Bucket, "put" | "get" | "delete">
+    private readonly bucket?: Pick<R2Bucket, "put" | "get" | "delete">,
+    private readonly hosted = false
   ) {}
 
   /**
@@ -132,7 +134,7 @@ export class UploadsService {
     contentType: string;
     sizeBytes: number;
     dataBase64: string;
-  }): Promise<UploadResult> {
+  }, signedIn: boolean): Promise<UploadResult> {
     const form = input.formId
       ? await this.repo.findFormById(input.formId)
       : input.slug
@@ -140,6 +142,13 @@ export class UploadsService {
         : null;
     if (!form) {
       throw new NotFoundException("This form could not be found.");
+    }
+
+    if (form.status !== "published" || (form.closesAt !== null && form.closesAt <= Date.now())) {
+      throw new HttpException(403, "FORM_CLOSED", "This form is not accepting uploads.");
+    }
+    if (form.requireGoogleLogin && !signedIn) {
+      throw new HttpException(401, "LOGIN_REQUIRED", "Sign in before uploading a file.");
     }
 
     const field = await this.repo.findFieldById(input.fieldId);
@@ -188,6 +197,12 @@ export class UploadsService {
     }
 
     const id = crypto.randomUUID();
+    if (this.hosted) {
+      const usage = await this.repo.usage(form.id);
+      if (usage.bytes + bytes.byteLength > PILOT.fileBytesPerForm || usage.count >= PILOT.responsesPerForm) {
+        throw new HttpException(413, "HOSTED_LIMIT", "This form has reached its hosted upload limit.");
+      }
+    }
     const storageKey = this.bucket
       ? `${UPLOAD_OBJECT_PREFIX}${form.id}/${id}`
       : `b64:${input.contentType}:${toBase64(bytes)}`;
@@ -226,14 +241,15 @@ export class UploadsService {
 
   /** Streams R2 uploads and decodes existing inline uploads. */
   async getUploadForDownload(
-    id: string
+    id: string, ownerId: string | null
   ): Promise<{
     record: FileUploadRow;
     body: ReadableStream | Uint8Array;
     sizeBytes: number;
   }> {
-    const row = await this.repo.findById(id);
-    if (!row) {
+    const row = ownerId ? await this.repo.findById(id) : null;
+    if (!row || (!row.submissionId && row.createdAt <= Date.now() - 86_400_000) ||
+        (await this.repo.findFormById(row.formId))?.ownerId !== ownerId) {
       throw new NotFoundException("This file could not be found.");
     }
 

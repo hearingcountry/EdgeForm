@@ -36,7 +36,7 @@ export function SignInDialog({ open, onOpenChange, auth }: SignInDialogProps) {
       const { user } = await devLogin.mutateAsync({ email, name });
       toast.success(`Signed in as ${user.email}`);
       onOpenChange(false);
-      if (user.role === "admin") {
+      if (user.role === "admin" || user.role === "creator") {
         await navigate({ to: "/dashboard" });
       }
     } catch (err) {
@@ -52,8 +52,7 @@ export function SignInDialog({ open, onOpenChange, auth }: SignInDialogProps) {
         <DialogHeader>
           <DialogTitle>Sign in to EdgeForm</DialogTitle>
           <DialogDescription>
-            Sign in with an allowlisted admin Google account to manage forms and
-            responses.
+            {auth?.hosted ? "Hosted beta is invitation-only. Use the Google account that received access." : "Use an invited Google account to manage forms on this installation."}
           </DialogDescription>
         </DialogHeader>
 

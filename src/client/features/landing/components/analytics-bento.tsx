@@ -243,7 +243,7 @@ export function AnalyticsBento({ accent }: AnalyticsBentoProps) {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="text-[13.5px] font-medium text-[var(--ef-muted)]">
-                    Form conversion funnel
+                    Sample conversion funnel
                   </p>
                   <div className="mt-1 flex items-center gap-2">
                     <RollingCounter

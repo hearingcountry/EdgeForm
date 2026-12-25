@@ -1,11 +1,11 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import type {
   Database,
   FieldRow,
   FileUploadRow,
   FormRow,
 } from "../../database";
-import { fields, fileUploads, forms } from "../../database";
+import { fields, fileUploads, forms, submissions } from "../../database";
 
 export const UPLOAD_OBJECT_PREFIX = "uploads/";
 
@@ -57,6 +57,14 @@ export class UploadsRepository {
     return rows[0]!;
   }
 
+  async usage(formId: string) {
+    const [row] = await this.db.select({
+      bytes: sql<number>`coalesce(sum(${fileUploads.sizeBytes}), 0)`,
+      count: sql<number>`(select count(*) from ${submissions} where ${submissions.formId} = ${formId})`,
+    }).from(fileUploads).where(eq(fileUploads.formId, formId));
+    return row!;
+  }
+
   async findById(id: string): Promise<FileUploadRow | null> {
     const rows = await this.db
       .select()
@@ -66,26 +74,18 @@ export class UploadsRepository {
     return rows[0] ?? null;
   }
 
-  /**
-   * Links a batch of already-uploaded files to their final submission. Only
-   * rows that are still unlinked for this form are touched, so a replayed
-   * submission cannot steal another respondent's upload.
-   */
-  async linkToSubmission(input: {
-    formId: string;
-    submissionId: string;
-    uploadIds: string[];
-  }): Promise<void> {
-    if (input.uploadIds.length === 0) return;
-    await this.db
-      .update(fileUploads)
-      .set({ submissionId: input.submissionId })
-      .where(
-        and(
-          eq(fileUploads.formId, input.formId),
-          inArray(fileUploads.id, input.uploadIds),
-          isNull(fileUploads.submissionId)
-        )
-      );
+  /** Expired uploads cannot be claimed by a new submission. Retry R2 first. */
+  async sweep(bucket?: R2Bucket, now = Date.now()): Promise<void> {
+    const expired = and(isNull(fileUploads.submissionId), lte(fileUploads.createdAt, now - 86_400_000));
+    const rows = await this.db.select({
+      id: fileUploads.id,
+      key: sql<string>`case when storage_key like 'uploads/%' then storage_key else '' end`,
+    }).from(fileUploads)
+      .where(bucket ? expired : and(expired, sql`storage_key not like 'uploads/%'`))
+      .orderBy(fileUploads.createdAt).limit(20);
+    const objects = rows.filter(({ key }) => key.startsWith(UPLOAD_OBJECT_PREFIX));
+    if (bucket && objects.length) await bucket.delete(objects.map(({ key }) => key));
+    const ids = rows.map(({ id }) => id);
+    if (ids.length) await this.db.delete(fileUploads).where(and(expired, inArray(fileUploads.id, ids)));
   }
 }

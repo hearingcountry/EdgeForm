@@ -11,7 +11,7 @@ import { LogicService, evaluateLogicSchema } from "./logic.service";
  */
 export function createLogicController(): Hono<AppEnv> {
   const router = new Hono<AppEnv>();
-  router.use("*", adminGuard());
+  router.use("*", adminGuard(true));
 
   const getService = (c: { get: (k: "db") => AppEnv["Variables"]["db"] }) =>
     new LogicService(new LogicRepository(c.get("db")));

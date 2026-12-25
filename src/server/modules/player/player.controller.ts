@@ -1,3 +1,4 @@
+import { PILOT } from "@/shared/pilot";
 import { Hono } from "hono";
 import type { AppEnv } from "../../common/types/app-env";
 import { rateLimitGuard } from "../../common/guards/rate-limit.guard";
@@ -15,11 +16,12 @@ import { funnelEventRequestSchema } from "@/shared/schemas/funnel.schema";
 export function createPlayerController(): Hono<AppEnv> {
   const router = new Hono<AppEnv>();
 
-  const getService = (c: { get: (k: "db") => AppEnv["Variables"]["db"] }) => {
+  const getService = (c: { env: AppEnv["Bindings"]; get: (k: "db") => AppEnv["Variables"]["db"] }) => {
     const db = c.get("db");
     return new PlayerService(
       new FormsRepository(db),
-      new SubmissionsRepository(db)
+      new SubmissionsRepository(db),
+      c.env.EDGEFORM_MODE === "hosted" ? PILOT.responsesPerForm : undefined
     );
   };
 

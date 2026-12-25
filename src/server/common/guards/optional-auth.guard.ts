@@ -31,6 +31,13 @@ export function isEmailAllowlisted(
   return allowlist.includes(normalized);
 }
 
+// Grants are evaluated on every request. Stored roles never override a revocation.
+export function accessRole(email: string, env: AppEnv["Bindings"]) {
+  if (isEmailAllowlisted(email, env.ADMIN_EMAILS)) return "admin";
+  if (env.EDGEFORM_MODE === "hosted" && isEmailAllowlisted(email, env.CREATOR_EMAILS)) return "creator";
+  return "respondent";
+}
+
 /**
  * OptionalAuthGuard — resolves the active session cookie into `c.get('user')`
  * without blocking anonymous requests.
@@ -75,11 +82,7 @@ export function optionalAuthGuard(): MiddlewareHandler<AppEnv> {
     }
 
     // Re-evaluate admin role against current ADMIN_EMAILS env so allowlist updates take effect immediately
-    const effectiveRole =
-      match.user.role === "admin" ||
-      isEmailAllowlisted(match.user.email, c.env.ADMIN_EMAILS)
-        ? "admin"
-        : "respondent";
+    const effectiveRole = accessRole(match.user.email, c.env);
 
     // Sliding session renewal when past halfway
     if (match.expiresAt - now < SESSION_REFRESH_THRESHOLD_MS) {

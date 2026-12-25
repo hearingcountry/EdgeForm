@@ -33,29 +33,26 @@ function sanitizeFileName(name: string): string {
   return name.replace(/[\r\n"\\]/g, "_").slice(0, 255) || "download";
 }
 
-/**
- * Public uploads module. Respondents (not admins) upload files while answering
- * a `file_upload` question, so these routes are intentionally unauthenticated
- * and protected only by a per-IP rate limit.
- */
+/** Only the form owner can download an attachment. */
 export function createUploadsController(): Hono<AppEnv> {
   const router = new Hono<AppEnv>();
 
   const getService = (c: Context<AppEnv>) =>
-    new UploadsService(new UploadsRepository(c.get("db")), c.env.UPLOADS);
+    new UploadsService(new UploadsRepository(c.get("db")), c.env.UPLOADS, c.env.EDGEFORM_MODE === "hosted");
 
   router.post(
     "/",
     rateLimitGuard({ bucket: "upload", limit: 20, windowMs: 60_000 }),
     async (c) => {
       const body = await parseJsonBody(c, createUploadSchema);
-      const result = await getService(c).createUpload(body);
+      const result = await getService(c).createUpload(body, Boolean(c.get("user")));
       return c.json(result, 201);
     }
   );
   router.get("/:id", async (c) => {
+    const user = c.get("user");
     const { record, body, sizeBytes } = await getService(c).getUploadForDownload(
-      c.req.param("id")
+      c.req.param("id"), user && user.role !== "respondent" ? user.id : null
     );
     const encodedName = encodeURIComponent(sanitizeFileName(record.fileName));
 
@@ -65,7 +62,7 @@ export function createUploadsController(): Hono<AppEnv> {
         "Content-Type": record.contentType || "application/octet-stream",
         "Content-Disposition": `attachment; filename="${encodedName}"; filename*=UTF-8''${encodedName}`,
         "Content-Length": String(sizeBytes),
-        "Cache-Control": "private, max-age=3600",
+        "Cache-Control": "private, no-store",
       },
     });
   });

@@ -1,6 +1,6 @@
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import type { Database, SubmissionRow } from "../../database";
-import { fileUploads, submissions } from "../../database";
+import { fileUploads, forms, submissions } from "../../database";
 
 export class SubmissionsRepository {
   constructor(private readonly db: Database) {}
@@ -64,59 +64,43 @@ export class SubmissionsRepository {
     ipHash: string | null;
     answersJson: string;
     submittedAt: number;
-  }): Promise<SubmissionRow> {
-    const rows = await this.db.insert(submissions).values(input).returning();
-    return rows[0]!;
+  }, uploads: Record<string, string>): Promise<void> {
+    const ids = Object.values(uploads);
+    if (!ids.length) {
+      await this.db.insert(submissions).values(input);
+      return;
+    }
+
+    // Bind a single JSON object so a large form stays below D1's parameter limit.
+    const matches = and(
+      eq(fileUploads.formId, input.formId),
+      isNull(fileUploads.submissionId),
+      gt(fileUploads.createdAt, input.submittedAt - 86_400_000),
+      sql`exists (select 1 from json_each(${JSON.stringify(uploads)}) ref
+        where ref.key = ${fileUploads.fieldId} and ref.value = ${fileUploads.id})`
+    );
+    // A failed claim violates NOT NULL and rolls back the batch. No other
+    // submission can claim the same file between validation and linking.
+    const count = this.db.select({ n: sql<number>`count(*)` }).from(fileUploads).where(matches);
+    await this.db.batch([
+      this.db.insert(submissions).values({
+        ...input,
+        answersJson: sql`case when (${count}) = ${ids.length} then ${input.answersJson} else null end`,
+      }),
+      this.db.update(fileUploads).set({ submissionId: input.id }).where(matches),
+    ]);
   }
 
   async deleteById(formId: string, submissionId: string): Promise<boolean> {
-    const deleted = await this.db
-      .delete(submissions)
-      .where(
-        and(eq(submissions.id, submissionId), eq(submissions.formId, formId))
-      )
-      .returning({ id: submissions.id });
+    // A tombstone immediately denies reads and claims, even if R2 is offline.
+    const [, deleted] = await this.db.batch([
+      this.db.update(fileUploads).set({ createdAt: 0 })
+        .where(and(eq(fileUploads.formId, formId), eq(fileUploads.submissionId, submissionId))),
+      this.db.delete(submissions)
+        .where(and(eq(submissions.id, submissionId), eq(submissions.formId, formId)))
+        .returning({ id: submissions.id }),
+      this.db.update(forms).set({ aiSummary: null, aiSummaryGeneratedAt: null }).where(eq(forms.id, formId)),
+    ]);
     return deleted.length > 0;
-  }
-
-  /**
-   * Returns the ids from `uploadIds` that belong to `formId` and are not yet
-   * linked to a submission. Used to reject forged/stale file references.
-   */
-  async findOwnedUnlinkedUploadIds(
-    formId: string,
-    uploadIds: string[]
-  ): Promise<string[]> {
-    if (uploadIds.length === 0) return [];
-    const rows = await this.db
-      .select({ id: fileUploads.id })
-      .from(fileUploads)
-      .where(
-        and(
-          eq(fileUploads.formId, formId),
-          inArray(fileUploads.id, uploadIds),
-          isNull(fileUploads.submissionId)
-        )
-      );
-    return rows.map((row) => row.id);
-  }
-
-  /** Links previously uploaded files to their final submission. */
-  async linkUploadsToSubmission(
-    formId: string,
-    submissionId: string,
-    uploadIds: string[]
-  ): Promise<void> {
-    if (uploadIds.length === 0) return;
-    await this.db
-      .update(fileUploads)
-      .set({ submissionId })
-      .where(
-        and(
-          eq(fileUploads.formId, formId),
-          inArray(fileUploads.id, uploadIds),
-          isNull(fileUploads.submissionId)
-        )
-      );
   }
 }

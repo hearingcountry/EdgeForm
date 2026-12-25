@@ -67,7 +67,7 @@ interface BuilderState {
   undo: () => void;
   redo: () => void;
 
-  markSaved: (updatedForm?: FormDetail) => void;
+  markSaved: (updatedForm: FormDetail, submitted: FormDetail) => void;
   reset: () => void;
 }
 
@@ -378,7 +378,7 @@ export const useBuilderStore = create<BuilderState>((set) => ({
         fieldsDirty: state.fieldsDirty,
       };
       return {
-        form: previous.form,
+        form: { ...previous.form, updatedAt: state.form.updatedAt },
         metaDirty: true,
         fieldsDirty: true,
         past: state.past.slice(0, -1),
@@ -396,7 +396,7 @@ export const useBuilderStore = create<BuilderState>((set) => ({
         fieldsDirty: state.fieldsDirty,
       };
       return {
-        form: nextSnap.form,
+        form: { ...nextSnap.form, updatedAt: state.form.updatedAt },
         metaDirty: true,
         fieldsDirty: true,
         past: [...state.past, prevSnap].slice(-MAX_HISTORY),
@@ -404,13 +404,15 @@ export const useBuilderStore = create<BuilderState>((set) => ({
       };
     }),
 
-  markSaved: (updatedForm) =>
-    set((state) => ({
-      form: updatedForm ?? state.form,
-      metaDirty: false,
-      fieldsDirty: false,
-      lastSavedAt: Date.now(),
-    })),
+  markSaved: (updatedForm, submitted) =>
+    set((state) => {
+      if (!state.form || state.form.id !== updatedForm.id) return state;
+      if (state.form !== submitted) {
+        // The user continued editing while this request was in flight.
+        return { form: { ...state.form, updatedAt: updatedForm.updatedAt } };
+      }
+      return { form: updatedForm, metaDirty: false, fieldsDirty: false, lastSavedAt: Date.now() };
+    }),
 
   reset: () =>
     set({

@@ -1,0 +1,33 @@
+---
+id: P10
+title: Pilot hosted dengan pemilik terisolasi
+status: In Progress
+priority: sedang
+phase: 3
+wave: 2
+depends_on: [P05, P06, P08]
+branch: main
+commits: ["c72075b"]
+deployment: "—"
+updated: 2026-12-25
+---
+
+# P10 — Pilot hosted dengan pemilik terisolasi
+
+Usulan dari [audit EdgeForm](../audit/README.md) · U01, C01. Lihat [strategi produk](../audit/market.md) dan [rancangan instalasi](../audit/delivery.md).
+
+## Tujuan
+
+Uji pembuat mandiri secara terbatas tanpa membuka admin instalasi ke semua pengguna.
+
+## Kriteria selesai
+
+- [x] Tampilkan pilihan layanan dan instalasi mandiri yang sesuai kemampuan aktual. Pengguna undangan mendapat langkah berikut yang jelas.
+- [x] Dua pemilik dapat menerbitkan form masing-masing. Uji isolasi respons, file, analitik, ekspor dan konfigurasi.
+- [ ] Terapkan batas pemakaian, laporan penyalahgunaan, penghapusan akun, pemulihan dan pemantauan sebelum pendaftaran terbuka.
+
+## Bukti verifikasi
+
+| Pemeriksaan | Hasil | Bukti |
+|---|---|---|
+| c72075b | Pilot terbatas undangan. Uji dua pembuat, otorisasi dan batas jumlah form lulus. Batas bersifat lunak. Penanganan laporan dan penghapusan akun masih manual. | [Tes pilot](../../tests/integration/release.test.ts) dan [operasi](../hosted-pilot.md) |
