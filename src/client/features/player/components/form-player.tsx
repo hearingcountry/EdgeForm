@@ -35,6 +35,7 @@ import { GoogleSignInButton } from "@/client/features/auth/components/google-sig
 import { useAuth, useDevLogin, useLogout } from "@/client/features/auth/hooks/useAuth";
 
 export interface FormPlayerFormModel {
+  updatedAt?: number;
   id: string;
   slug: string;
   title: string;
@@ -105,13 +106,14 @@ export function FormPlayer({
     reset,
   } = usePlayerStore();
 
+  const draftKey = JSON.stringify([form.id, form.updatedAt, respondent?.email ?? null, form.isPreview]);
   const showWelcome =
     form.settings.welcomeScreen.enabled ||
     (form.requireGoogleLogin && !respondent);
 
   React.useEffect(() => {
-    initForm(form.slug, showWelcome);
-  }, [form.slug, showWelcome, initForm]);
+    initForm(draftKey, showWelcome);
+  }, [draftKey, showWelcome, initForm]);
 
   const { visibleFields, renderableFields, mergedAnswers } =
     useFormLogic(form.fields, form.settings, answers);
@@ -380,7 +382,7 @@ export function FormPlayer({
   // Without a welcome screen, the first visible answer starts the session.
   React.useEffect(() => {
     if (
-      formSlug !== form.slug ||
+      formSlug !== draftKey ||
       screen !== "questions" ||
       form.isClosed ||
       alreadySubmitted ||
@@ -409,7 +411,7 @@ export function FormPlayer({
     currentField,
     form.isClosed,
     form.layoutMode,
-    form.slug,
+    draftKey,
     formSlug,
     markStarted,
     screen,
@@ -705,7 +707,7 @@ export function FormPlayer({
                   type="button"
                   onClick={() => {
                     reset();
-                    initForm(form.slug, form.settings.welcomeScreen.enabled);
+                    initForm(draftKey, form.settings.welcomeScreen.enabled);
                   }}
                   className="inline-flex h-11 items-center rounded-lg border border-current/20 px-4 text-sm font-medium opacity-80 transition-opacity hover:opacity-100"
                 >

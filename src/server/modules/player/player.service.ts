@@ -26,6 +26,7 @@ import type { User } from "@/shared/schemas/auth.schema";
 export interface PublicFormResponse {
   form: {
     id: string;
+    updatedAt: number;
     slug: string;
     title: string;
     description: string;
@@ -73,8 +74,14 @@ function isUniqueConstraintError(error: unknown): boolean {
 export class PlayerService {
   constructor(
     private readonly formsRepo: FormsRepository,
-    private readonly submissionsRepo: SubmissionsRepository
+    private readonly submissionsRepo: SubmissionsRepository,
+    private readonly responseLimit?: number
   ) {}
+
+  private async atCapacity(formId: string) {
+    return this.responseLimit !== undefined &&
+      (await this.formsRepo.countSubmissions(formId)) >= this.responseLimit;
+  }
 
   async getPublicForm(input: {
     slug: string;
@@ -89,7 +96,7 @@ export class PlayerService {
 
     const isOwner =
       input.currentUser !== null &&
-      input.currentUser.role === "admin" &&
+      input.currentUser.role !== "respondent" &&
       formRow.ownerId === input.currentUser.id;
 
     if (formRow.status === "draft" && !isOwner) {
@@ -99,7 +106,7 @@ export class PlayerService {
     const now = Date.now();
     const isClosed =
       formRow.status === "closed" ||
-      (formRow.closesAt !== null && now >= formRow.closesAt);
+      (formRow.closesAt !== null && now >= formRow.closesAt) || await this.atCapacity(formRow.id);
 
     const theme = parseThemeJson(formRow.themeJson);
     const settings = parseSettingsJson(formRow.settingsJson);
@@ -137,6 +144,7 @@ export class PlayerService {
     return {
       form: {
         id: formRow.id,
+        updatedAt: formRow.updatedAt,
         slug: formRow.slug,
         title: formRow.title,
         description: formRow.description,
@@ -188,7 +196,7 @@ export class PlayerService {
     const now = Date.now();
     if (
       formRow.status === "closed" ||
-      (formRow.closesAt !== null && now >= formRow.closesAt)
+      (formRow.closesAt !== null && now >= formRow.closesAt) || await this.atCapacity(formRow.id)
     ) {
       throw new ForbiddenException("This form is closed to new responses.");
     }
@@ -234,21 +242,11 @@ export class PlayerService {
 
     // Verify every referenced upload actually belongs to this form and has not
     // already been consumed by another submission (prevents forged references).
-    const uploadIds = Object.values(validation.normalized).flatMap(({ type, value }) => {
-      const id = type === "file_upload" ? extractUploadId(value) : null;
-      return id ? [id] : [];
-    });
-    if (uploadIds.length > 0) {
-      const ownedIds = await this.submissionsRepo.findOwnedUnlinkedUploadIds(
-        formRow.id,
-        uploadIds
-      );
-      if (ownedIds.length !== uploadIds.length) {
-        throw new BadRequestException(
-          "One or more uploaded files are invalid or have expired.",
-          { fieldErrors: {} }
-        );
-      }
+    const uploads: Record<string, string> = Object.create(null);
+    for (const [fieldId, answer] of Object.entries(validation.normalized)) {
+      if (answer.type !== "file_upload") continue;
+      const id = extractUploadId(answer.value);
+      if (id) uploads[fieldId] = id;
     }
 
     const submissionId = crypto.randomUUID();
@@ -263,8 +261,12 @@ export class PlayerService {
         ipHash,
         answersJson: JSON.stringify(validation.normalized),
         submittedAt: now,
-      });
+      }, uploads);
     } catch (error) {
+      if (String(error).includes("NOT NULL constraint failed: submissions.answers_json") ||
+          String((error as Error)?.cause).includes("NOT NULL constraint failed: submissions.answers_json")) {
+        throw new BadRequestException("A file is invalid, already submitted or expired. Please upload it again.");
+      }
       if (isUniqueConstraintError(error)) {
         throw new ConflictException(
           requireGoogleLogin
@@ -274,16 +276,6 @@ export class PlayerService {
         );
       }
       throw error;
-    }
-
-    // Link uploaded files to their submission so they are retained and can be
-    // cleaned up together with the response.
-    if (uploadIds.length > 0) {
-      await this.submissionsRepo.linkUploadsToSubmission(
-        formRow.id,
-        submissionId,
-        uploadIds
-      );
     }
 
     // Dispatch automation events (webhook + email). The controller runs this

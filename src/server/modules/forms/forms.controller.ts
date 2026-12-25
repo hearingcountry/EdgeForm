@@ -1,3 +1,4 @@
+import { PILOT } from "@/shared/pilot";
 import { Hono } from "hono";
 import type { AppEnv } from "../../common/types/app-env";
 import { adminGuard } from "../../common/guards/admin.guard";
@@ -14,10 +15,10 @@ import {
 
 export function createFormsController(): Hono<AppEnv> {
   const router = new Hono<AppEnv>();
-  router.use("*", adminGuard());
+  router.use("*", adminGuard(true));
 
-  const getService = (c: { get: (k: "db") => AppEnv["Variables"]["db"] }) =>
-    new FormsService(new FormsRepository(c.get("db")));
+  const getService = (c: { env: AppEnv["Bindings"]; get: (k: "db") => AppEnv["Variables"]["db"] }) =>
+    new FormsService(new FormsRepository(c.get("db")), c.env.EDGEFORM_MODE === "hosted" ? PILOT.formsPerCreator : undefined);
 
   router.get("/", async (c) => {
     const user = c.get("user")!;

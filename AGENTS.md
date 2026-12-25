@@ -39,7 +39,7 @@ Sumber status paket adalah berkas `docs/roadmap/P*.md`. Biarkan `pnpm roadmap:sy
 | Server lokal | `pnpm dev` |
 | Pemeriksaan tipe dan tes aplikasi | `pnpm typecheck`, `pnpm test` |
 | Tes integrasi API | `pnpm exec vitest run --config vitest.integration.config.ts` |
-| Validasi roadmap, tes parser, tipe dan tes aplikasi | `pnpm verify` |
+| Tipe Worker, validasi roadmap, tes parser, build, tipe dan tes aplikasi | `pnpm verify` |
 | Build Worker dan SPA | `pnpm run build` |
 | Perbarui tipe binding Worker | `pnpm cf-typegen` |
 | Terapkan migrasi yang tersedia ke D1 lokal | `pnpm db:migrate:local` |
@@ -67,7 +67,7 @@ Baca [indeks aturan](.agents/rules/README.md) dan panduan yang sesuai sebelum me
 
 Lihat [audit produk dan teknis](docs/audit/README.md) untuk bukti awal. Verifikasi ulang temuan pada revisi yang sedang dikerjakan.
 
-- **Hak akses** — Pertahankan allowlist `ADMIN_EMAILS`. Periksa izin di server. Uji akses admin dan responden saat mengubah autentikasi, formulir, respons atau lampiran.
+- **Hak akses** — Pertahankan allowlist `ADMIN_EMAILS`. Pilot hosted menggunakan `CREATOR_EMAILS` terpisah untuk pemilik form. Periksa izin di server. Uji akses admin dan responden saat mengubah autentikasi, formulir, respons atau lampiran.
 - **Integritas respons** — Pertahankan `UNIQUE(form_id, dedupe_key)` dan penanganan konflik saat dua permintaan masuk bersamaan. Saat menduplikasi form, pastikan referensi logika dan sisipan jawaban menunjuk ke field salinan.
 - **Kinerja D1** — Hindari satu query per field atau respons dalam loop. Ambil data secara berkelompok dan periksa jumlah query saat ukuran daftar bertambah.
 - **UI dan UX** — Pertahankan Electric Violet dan token tema di [index.css](src/client/index.css). Periksa fokus keyboard, label, kontras, status menyimpan, pesan kesalahan dan pemulihan input. Hindari warna khusus mode terang pada inline style.
@@ -77,7 +77,7 @@ Lihat [audit produk dan teknis](docs/audit/README.md) untuk bukti awal. Verifika
 ## Alur kerja perubahan
 
 1. Tentukan paket dan bagian yang terdampak. Jika pengguna meminta kerja paralel, pisahkan worktree dan kepemilikan berkas. Agen utama menyatukan bukti dan memperbarui paket. Subagen tidak melakukan commit, push, deploy atau migrasi produksi tanpa instruksi eksplisit.
-2. Tambahkan tes untuk perilaku yang berubah. Jalankan `pnpm verify` dan `pnpm run build` sebelum commit perubahan kode. Untuk perubahan dokumentasi saja, periksa tautan dan jalankan `pnpm roadmap:check`.
+2. Tambahkan tes untuk perilaku yang berubah. Jalankan `pnpm verify` sebelum commit perubahan kode. Build sudah termasuk. Untuk perubahan dokumentasi saja, periksa tautan dan jalankan `pnpm roadmap:check`.
 3. Untuk perubahan UI, uji rute terkait di browser lokal pada lebar 390, 768 dan 1440 px dalam mode terang dan gelap. Untuk perubahan alur form, uji dari builder hingga respons tersimpan, termasuk mode Classic dan Conversational yang terdampak.
 4. Bedakan hasil tes Node dengan shim D1, runtime Workers lokal dan integrasi produksi. Catat penggunaan provider tiruan dan bagian yang belum diuji.
 

@@ -10,7 +10,7 @@ import { FunnelService } from "./funnel.service";
  */
 export function createFunnelController(): Hono<AppEnv> {
   const router = new Hono<AppEnv>();
-  router.use("*", adminGuard());
+  router.use("*", adminGuard(true));
 
   const getService = (c: { get: (k: "db") => AppEnv["Variables"]["db"] }) =>
     new FunnelService(new FunnelRepository(c.get("db")));

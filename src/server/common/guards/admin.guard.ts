@@ -8,15 +8,15 @@ import {
 /**
  * AdminGuard — restricts dashboard & form builder endpoints to allowlisted admins.
  */
-export function adminGuard(): MiddlewareHandler<AppEnv> {
+export function adminGuard(allowCreators = false): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const user = c.get("user");
     if (!user) {
       throw new UnauthorizedException("Please sign in to continue.");
     }
-    if (user.role !== "admin") {
+    if (user.role !== "admin" && !(allowCreators && user.role === "creator")) {
       throw new ForbiddenException(
-        "Creator access is restricted to allowlisted admin emails. Contact the instance administrator."
+        "This action requires additional permissions. Contact the instance administrator."
       );
     }
     await next();

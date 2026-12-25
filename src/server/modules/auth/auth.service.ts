@@ -19,9 +19,9 @@ import {
 } from "../../common/utils/crypto.util";
 import {
   SESSION_TTL_MS,
-  isEmailAllowlisted,
+  accessRole,
 } from "../../common/guards/optional-auth.guard";
-import type { DevLoginInput, User, UserRole } from "@/shared/types";
+import type { DevLoginInput, User } from "@/shared/types";
 import { logInfo } from "../../common/utils/logger.util";
 
 interface GoogleIdTokenClaims {
@@ -136,26 +136,21 @@ export class AuthService {
       );
     }
 
-    const role: UserRole = isEmailAllowlisted(
-      claims.email,
-      this.env.ADMIN_EMAILS
-    )
-      ? "admin"
-      : "respondent";
+    const role = accessRole(claims.email, this.env);
 
     const userRow = await this.authRepo.upsertOAuthUser({
       googleSub: claims.sub,
       email: claims.email,
       name: claims.name?.trim() || claims.email.split("@")[0] || "User",
       avatarUrl: claims.picture ?? null,
-      role,
+      role: role === "admin" ? "admin" : "respondent",
     });
 
     const rawSessionToken = await this.issueSession(userRow.id);
     logInfo("user_authenticated", {
       provider: "google",
       userId: userRow.id,
-      role: userRow.role,
+      role,
     });
 
     return {
@@ -165,7 +160,7 @@ export class AuthService {
         email: userRow.email,
         name: userRow.name,
         avatarUrl: userRow.avatarUrl,
-        role: userRow.role,
+        role,
         createdAt: userRow.createdAt,
       },
     };
@@ -180,25 +175,21 @@ export class AuthService {
       );
     }
 
-    const role: UserRole =
-      input.role ??
-      (isEmailAllowlisted(input.email, this.env.ADMIN_EMAILS)
-        ? "admin"
-        : "respondent");
+    const role = accessRole(input.email, this.env);
 
     const userRow = await this.authRepo.upsertOAuthUser({
       googleSub: null,
       email: input.email,
       name: input.name,
       avatarUrl: null,
-      role,
+      role: role === "admin" ? "admin" : "respondent",
     });
 
     const rawSessionToken = await this.issueSession(userRow.id);
     logInfo("user_authenticated", {
       provider: "dev_bypass",
       userId: userRow.id,
-      role: userRow.role,
+      role,
     });
 
     return {
@@ -208,7 +199,7 @@ export class AuthService {
         email: userRow.email,
         name: userRow.name,
         avatarUrl: userRow.avatarUrl,
-        role: userRow.role,
+        role,
         createdAt: userRow.createdAt,
       },
     };

@@ -1,3 +1,4 @@
+import { useAuth } from "@/client/features/auth/hooks/useAuth";
 import {
   FONT_PAIRING_META,
   THEME_PRESETS,
@@ -37,6 +38,7 @@ function truncateLabel(text: string, max = 44): string {
 }
 
 export function BuilderInspector() {
+  const { data: auth } = useAuth();
   const form = useBuilderStore((s) => s.form);
   const selectedNode = useBuilderStore((s) => s.selectedNode);
   const inspectorTab = useBuilderStore((s) => s.inspectorTab);
@@ -767,7 +769,7 @@ export function BuilderInspector() {
 
             <Separator />
 
-            {/* AI Tab content lives here: per-form AI configuration (Paket 5). */}
+            {auth?.user?.role === "admin" && <>
             <div className="space-y-3">
               <div>
                 <p className="text-xs font-semibold text-foreground">Asisten AI</p>
@@ -794,6 +796,7 @@ export function BuilderInspector() {
               </div>
               <AutomationSettings formId={form.id} />
             </div>
+            </>}
           </TabsContent>
 
           {/* Logika Tab */}

@@ -24,6 +24,7 @@ export function useDevLogin() {
   return useMutation({
     mutationFn: (input: DevLoginInput) => api.auth.devLogin(input),
     onSuccess: async () => {
+      queryClient.clear();
       await queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
     },
   });

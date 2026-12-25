@@ -1,3 +1,4 @@
+import { PILOT } from "@/shared/pilot";
 import * as React from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { MotionConfig, motion } from "motion/react";
@@ -93,7 +94,7 @@ function getFormAvatarTone(id: string): string {
 function DashboardPage() {
   const navigate = useNavigate();
   const { data: auth, isLoading: authLoading } = useAuth();
-  const isAdmin = auth?.user?.role === "admin";
+  const isAdmin = auth?.user?.role === "admin" || auth?.user?.role === "creator";
   const { data: formsData, isLoading: formsLoading } = useFormsList(isAdmin);
   const duplicateForm = useDuplicateForm();
   const deleteForm = useDeleteForm();
@@ -189,12 +190,12 @@ function DashboardPage() {
             </IconBadge>
             <div className="space-y-1.5">
               <h1 className="text-lg font-semibold">
-                {auth?.user ? "Admin access required" : "Sign in to EdgeForm"}
+                {auth?.user ? "Creator invitation required" : "Sign in to EdgeForm"}
               </h1>
               <p className="text-xs leading-relaxed text-muted-foreground">
                 {auth?.user
-                  ? `Signed in as ${auth.user.email}, which is not listed in this workspace's admin allowlist.`
-                  : "Sign in with an invited admin account to build and manage forms."}
+                  ? `Signed in as ${auth.user.email}, which does not have creator access.`
+                  : "Sign in with an invited account to build and manage forms."}
               </p>
             </div>
             <div className="flex flex-col gap-2 pt-1">
@@ -372,6 +373,12 @@ function DashboardPage() {
         }
       >
         <div className="space-y-6">
+          {auth.hosted && (
+            <p className="rounded-xl border bg-card px-4 py-3 text-sm text-muted-foreground">
+              Hosted beta · {stats.totalForms}/{PILOT.formsPerCreator} forms · {PILOT.responsesPerForm} responses
+              and {PILOT.fileBytesPerForm / 1024 / 1024} MB of files per form
+            </p>
+          )}
           {/* 1. Luminous Greeting & Tactile Control Bar */}
           <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
             <div className="min-w-0 space-y-1.5">

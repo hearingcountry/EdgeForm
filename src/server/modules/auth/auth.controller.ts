@@ -29,6 +29,7 @@ export function createAuthController(): Hono<AppEnv> {
     const service = getService(c);
     return c.json({
       user: c.get("user"),
+      hosted: c.env.EDGEFORM_MODE === "hosted",
       devAuthEnabled: service.isDevAuthEnabled(),
       googleOAuthConfigured: service.isGoogleOAuthConfigured(),
     });
@@ -102,7 +103,7 @@ export function createAuthController(): Hono<AppEnv> {
 
     // Respondents returning to root/dashboard land cleanly on the requested form or home
     const destination =
-      returnTo === "/dashboard" && user.role !== "admin" ? "/" : returnTo;
+      returnTo === "/dashboard" && user.role === "respondent" ? "/" : returnTo;
 
     return c.redirect(destination, 302);
   });

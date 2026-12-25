@@ -74,7 +74,7 @@ export function computeFunnelAnalytics(
     if (agg.events.has("opened")) opened += 1;
     if (agg.events.has("started")) started += 1;
     if (agg.events.has("submitted")) completed += 1;
-    if (agg.events.has("abandoned")) abandoned += 1;
+    else if (agg.events.has("abandoned")) abandoned += 1;
   }
 
   // Position of each question so we can tell whether a session "moved on".

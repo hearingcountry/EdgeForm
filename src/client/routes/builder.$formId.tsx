@@ -1,3 +1,4 @@
+import { useAuth } from "@/client/features/auth/hooks/useAuth";
 import * as React from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -17,7 +18,6 @@ import type { FormStatus } from "@/shared/types";
 import { ApiClientError } from "@/client/lib/api";
 import {
   useFormDetail,
-  useReplaceFields,
   useUpdateForm,
 } from "@/client/features/forms/hooks/useForms";
 import { useBuilderStore } from "@/client/features/builder/store/useBuilderStore";
@@ -55,9 +55,11 @@ export const Route = createFileRoute("/builder/$formId")({
 
 function BuilderPage() {
   const { formId } = Route.useParams();
+  const { data: auth } = useAuth();
   const { data, isLoading, error } = useFormDetail(formId);
-  const updateForm = useUpdateForm(formId);
-  const replaceFields = useReplaceFields(formId);
+  const { mutateAsync: updateForm } = useUpdateForm(formId);
+  const saving = React.useRef(false);
+  const queued = React.useRef(false);
 
   const form = useBuilderStore((s) => s.form);
   const previewMode = useBuilderStore((s) => s.previewMode);
@@ -80,10 +82,12 @@ function BuilderPage() {
   const [isSaving, setIsSaving] = React.useState(false);
 
   React.useEffect(() => {
-    if (data?.form) {
+    const state = useBuilderStore.getState();
+    if (data?.form && data.form.id === formId &&
+        (state.form?.id !== formId || (!state.fieldsDirty && !state.metaDirty && !saving.current))) {
       hydrate(data.form);
     }
-  }, [data?.form, hydrate]);
+  }, [data?.form, formId, hydrate]);
 
   React.useEffect(() => {
     return () => reset();
@@ -93,44 +97,34 @@ function BuilderPage() {
 
   const saveChanges = React.useCallback(
     async (opts?: { silent?: boolean }) => {
-      const state = useBuilderStore.getState();
-      if (!state.form || (!state.metaDirty && !state.fieldsDirty)) return;
-
+      if (saving.current) {
+        queued.current = true;
+        return;
+      }
+      saving.current = true;
       setIsSaving(true);
       try {
-        let latest = state.form;
-        if (state.metaDirty) {
-          const res = await updateForm.mutateAsync({
-            title: state.form.title.trim() || "Untitled Form",
-            description: state.form.description,
-            slug: state.form.slug,
-            layoutMode: state.form.layoutMode,
-            theme: state.form.theme,
-            settings: state.form.settings,
-            requireGoogleLogin: state.form.requireGoogleLogin,
-            status: state.form.status,
-            closesAt: state.form.closesAt,
+        do {
+          queued.current = false;
+          const { form: snapshot, metaDirty, fieldsDirty } = useBuilderStore.getState();
+          if (!snapshot || snapshot.id !== formId || (!metaDirty && !fieldsDirty)) return;
+          const { form: saved } = await updateForm({
+            expectedUpdatedAt: snapshot.updatedAt,
+            title: snapshot.title.trim() || "Untitled Form",
+            description: snapshot.description,
+            slug: snapshot.slug,
+            layoutMode: snapshot.layoutMode,
+            theme: snapshot.theme,
+            settings: snapshot.settings,
+            requireGoogleLogin: snapshot.requireGoogleLogin,
+            status: snapshot.status,
+            closesAt: snapshot.closesAt,
+            fields: fieldsDirty ? snapshot.fields.map((field) => ({
+              ...field, label: field.label.trim() || "Untitled question",
+            })) : undefined,
           });
-          latest = res.form;
-        }
-        if (state.fieldsDirty) {
-          const res = await replaceFields.mutateAsync({
-            fields: state.form.fields.map((f) => ({
-              id: f.id,
-              type: f.type,
-              label: f.label.trim() || "Untitled question",
-              description: f.description,
-              placeholder: f.placeholder,
-              options: f.options,
-              validation: f.validation,
-              logic: f.logic,
-              pipeFrom: f.pipeFrom,
-              isRequired: f.isRequired,
-            })),
-          });
-          latest = res.form;
-        }
-        markSaved(latest);
+          markSaved(saved, snapshot);
+        } while (queued.current);
         if (!opts?.silent) {
           toast.success("Changes saved");
         }
@@ -141,10 +135,11 @@ function BuilderPage() {
             : "Could not save form changes"
         );
       } finally {
+        saving.current = false;
         setIsSaving(false);
       }
     },
-    [markSaved, replaceFields, updateForm]
+    [formId, markSaved, updateForm]
   );
 
   // Auto-save debounced ONLY while form is in Draft mode so live Published forms require intentional Save/Publish!
@@ -475,10 +470,10 @@ function BuilderPage() {
             </DialogContent>
           </Dialog>
 
-          <AiGenerateFormDialog
+          {auth?.user?.role === "admin" && <AiGenerateFormDialog
             formId={form.id}
             onApply={handleApplyAiDraft}
-          />
+          />}
 
           <Button
             size="sm"

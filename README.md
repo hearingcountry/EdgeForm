@@ -4,7 +4,7 @@
 
 > **The next step after Google Forms and Typeform: quick to build, enjoyable to answer, and fully yours.**
 
-EdgeForm is an independent, open-source form builder that runs on a single Cloudflare Worker + D1. It combines a fluid conversational form experience with database-enforced **1 Google Account = 1 Submission**, custom form theming, built-in response analytics, and clean CSV/JSON exports — deployed onto your own Cloudflare free tier with zero monthly seats or response caps.
+EdgeForm is an independent, open-source form builder that runs on a single Cloudflare Worker + D1. It combines a fluid conversational form experience with database-enforced **1 Google Account = 1 Submission**, custom form theming, built-in response analytics, and clean CSV/JSON exports — deployed to Cloudflare under the limits of your plan.
 
 ---
 
@@ -12,11 +12,11 @@ EdgeForm is an independent, open-source form builder that runs on a single Cloud
 
 - **Single Cloudflare Worker Architecture** — Hono API (`/api/*`) and React 19 SPA served together via Workers Static Assets (`@cloudflare/vite-plugin`) on one domain, eliminating CORS friction and supporting secure `HttpOnly` session cookies.
 - **Modular Monolith Backend (NestJS-Inspired)** — Clean domain modules (`auth`, `forms`, `submissions`, `player`, `health`, `logic`, `funnel`, `automation`, `uploads`, `ai`) separated into `*.module.ts`, `*.controller.ts`, `*.service.ts`, and `*.repository.ts`, backed by reusable Guards (`AuthGuard`, `AdminGuard`, `RateLimitGuard`), Zod validation pipes, and a global exception filter.
-- **Allowlisted Admin + Verified 1:1 Fairness** — Google OAuth 2.0 (PKCE via Arctic) runs natively at the edge. Creator/workspace access is gated by `ADMIN_EMAILS`, while published forms with Google Login enforce `1 Google Account = 1 Submission` via a race-safe D1 constraint (`UNIQUE(form_id, dedupe_key)`).
+- **Allowlisted Admin + Verified 1:1 Fairness** — Google OAuth 2.0 (PKCE via Arctic) runs natively at the edge. Self-host access is gated by `ADMIN_EMAILS`, with separate creator invitations available in the hosted pilot, while published forms with Google Login enforce `1 Google Account = 1 Submission` via a race-safe D1 constraint (`UNIQUE(form_id, dedupe_key)`).
 - **Smart Forms (beyond Google Forms)** — Per-question conditional logic (show / hide / require based on another answer), answer piping (`{fieldId}` placeholders inside labels), and hidden fields fed by URL parameters (`?email=…`).
 - **12 Field Types** — Short Text, Long Text, Single Choice, Checkboxes, Dropdown, Linear Rating, Date, Number, **NPS Score**, **Ranking**, **Matrix**, and **File Upload** — with drag-and-drop ordering, 30-step undo/redo history, custom color/font/radius themes with auto contrast, Desktop/Mobile live preview, and copy-paste iframe embed snippets.
 - **Dual-Mode Respondent Player** — Switch any form between **Conversational Mode** (one question per screen with `Enter`, `A–Z`, and `1–9` keyboard shortcuts + `sessionStorage` draft auto-save) and **Classic Mode** (single vertical page).
-- **Real Conversion Funnel** — Records `opened → started → completed → abandoned` per visitor and shows exactly which question makes people quit, with per-step drop-off bars and stage conversion rates.
+- **Real Conversion Funnel** — Estimates where visitors leave using session events, excluding returning submitters from final abandonment, with per-step drop-off bars and stage conversion rates.
 - **Automation (webhook + email)** — Outbound webhooks with HMAC-SHA256 signatures, retries, and a delivery log, plus email notifications for every new response.
 - **AI Assistance** — Draft a whole form from a plain-language brief, and turn raw responses into themes, insights, and recommendations (Workers AI or any OpenAI-compatible endpoint).
 - **Analytics & Safe Exports** — Built-in 14-day response velocity, choice distribution charts, rating averages, NPS score, paginated response inspector, and RFC-4180 CSV (with spreadsheet formula-injection sanitization) + JSON downloads.
@@ -80,13 +80,14 @@ EdgeForm/
 1. **Install dependencies**
 
    ```bash
-   pnpm install
+   pnpm install --frozen-lockfile
    ```
 
 2. **Configure local environment variables**
 
    ```bash
-   cp .dev.vars.example .dev.vars
+   cp local.env.example .dev.vars
+   pnpm cf-typegen
    ```
 
    Fill in `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ADMIN_EMAILS`, and `APP_SECRET` in `.dev.vars` (never commit `.dev.vars`). For instant local testing without Google OAuth, keep `ENVIRONMENT=development` and `DEV_AUTH_BYPASS=true`.
@@ -127,6 +128,22 @@ With the binding present, new files go to R2 and D1 stores the upload metadata. 
 
 ---
 
+## Deploy to Cloudflare
+
+**Preview template** · [Start the Cloudflare setup wizard](https://deploy.workers.cloudflare.com/?url=https://github.com/hearingcountry/EdgeForm). A fresh account deployment has not yet been verified. This creates resources in your Cloudflare account.
+
+1. Connect your Git provider. Keep the D1 binding named **DB** and choose an empty database. Use the repository root and pnpm.
+2. Set the build command to **pnpm run build** and the deploy command to **pnpm run deploy:template**. The template command applies remote migrations by binding before deploying the build. Use a dedicated database and review migrations before enabling automatic deployments.
+3. Supply ADMIN_EMAILS as a comma-separated Worker variable. Provide GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and a unique APP_SECRET as secrets. Generate the latter with `openssl rand -hex 32` and keep it unchanged across upgrades. Keep ENVIRONMENT set to production. Never copy local.env.example into a deployment.
+4. Register the exact URL ending in /api/auth/google/callback in Google Cloud Console. Check /api/health, sign in, publish a test form, submit from another session and check Responses. R2, email and AI are optional.
+5. For upgrades, record the current Worker version and a D1 restore point first. Reuse the same DB and secrets. Rollback of a Worker does not undo migrations.
+
+### Invite-only hosted pilot
+
+Set EDGEFORM_MODE to hosted on a **separate installation** and supply CREATOR_EMAILS as a private comma-separated list. Leave it unset for self-host. Only ADMIN_EMAILS grants operator integrations. Hosted invitations allow managing the creator's own forms, responses and private attachments. Removing an address revokes the corresponding access on subsequent API requests. A signed-in respondent has no creator access by default.
+
+See [pilot operations](docs/hosted-pilot.md) for limits, support and offboarding. This release does not open public registration.
+
 ## One-Command Cloudflare Deployment
 
 ```bash
@@ -134,7 +151,7 @@ pnpm exec wrangler login
 pnpm run setup
 ```
 
-`pnpm run setup` provisions your Cloudflare D1 database, writes `database_id` and `ADMIN_EMAILS` into `wrangler.jsonc`, applies remote SQL migrations, builds and deploys the single Worker, and uploads `APP_SECRET` and Google OAuth secrets.
+`pnpm run setup` provisions your Cloudflare D1 database, writes `database_id` and `ADMIN_EMAILS` into `wrangler.jsonc`, applies remote SQL migrations, builds the Worker and deploys it together with new secrets while retaining an existing APP_SECRET.
 
 In **Google Cloud Console → APIs & Services → Credentials → OAuth 2.0 Client IDs**, register your Authorized Redirect URI:
 

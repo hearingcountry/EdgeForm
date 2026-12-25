@@ -12,6 +12,11 @@ export interface FormCounts {
 export class FormsRepository {
   constructor(private readonly db: Database) {}
 
+  async countByOwner(ownerId: string) {
+    const [row] = await this.db.select({ n: sql<number>`count(*)` }).from(forms).where(eq(forms.ownerId, ownerId));
+    return Number(row?.n ?? 0);
+  }
+
   async listByOwner(ownerId: string): Promise<Array<FormRow & FormCounts>> {
     const formRows = await this.db
       .select()
@@ -21,7 +26,7 @@ export class FormsRepository {
 
     if (formRows.length === 0) return [];
 
-    const formIds = formRows.map((f) => f.id);
+    const formIds = this.db.select({ id: forms.id }).from(forms).where(eq(forms.ownerId, ownerId));
 
     const [fieldCountRows, submissionCountRows] = await Promise.all([
       this.db
@@ -142,25 +147,26 @@ export class FormsRepository {
       return;
     }
 
-    const insertFieldsStmt = this.db.insert(fields).values(
-      initialFields.map((field, index) => ({
-        id: field.id,
-        formId: formInput.id,
-        position: index,
-        type: field.type,
-        label: field.label,
-        description: field.description,
-        placeholder: field.placeholder,
-        optionsJson: JSON.stringify(field.options ?? {}),
-        validationJson: JSON.stringify(field.validation ?? { format: "none" }),
-        logicJson: JSON.stringify(field.logic ?? { action: "show", conditions: [] }),
-        pipeFrom: field.pipeFrom ?? null,
-        isRequired: field.isRequired ? 1 : 0,
-        isArchived: 0,
-      }))
+    const rows = initialFields.map((field, index) => ({
+      id: field.id,
+      formId: formInput.id,
+      position: index,
+      type: field.type,
+      label: field.label,
+      description: field.description,
+      placeholder: field.placeholder,
+      optionsJson: JSON.stringify(field.options ?? {}),
+      validationJson: JSON.stringify(field.validation ?? { format: "none" }),
+      logicJson: JSON.stringify(field.logic ?? { action: "show", conditions: [] }),
+      pipeFrom: field.pipeFrom ?? null,
+      isRequired: field.isRequired ? 1 : 0,
+      isArchived: 0,
+    }));
+    // Six rows of 14 parameters fit below D1's 100-parameter limit.
+    const chunks = Array.from({ length: Math.ceil(rows.length / 6) }, (_, i) =>
+      this.db.insert(fields).values(rows.slice(i * 6, i * 6 + 6))
     );
-
-    await this.db.batch([insertFormStmt, insertFieldsStmt]);
+    await this.db.batch([insertFormStmt, ...chunks]);
   }
 
   async updateForm(
@@ -199,7 +205,8 @@ export class FormsRepository {
     formId: string,
     nextFields: Array<Omit<FormField, "position">>,
     existingFields: FieldRow[],
-    preserveHistory: boolean
+    preserveHistory: boolean,
+    change?: { patch: Partial<typeof forms.$inferInsert>; expected: number }
   ): Promise<void> {
     const existingById = new Map(existingFields.map((f) => [f.id, f]));
     const incomingIds = new Set(nextFields.map((f) => f.id));
@@ -259,10 +266,15 @@ export class FormsRepository {
       }
     });
 
-    statements.push(
+    // A stale revision must abort the entire D1 batch, including field writes.
+    // updated_at is NOT NULL, so a failed compare rolls back every statement.
+    const updatedAt = change
+      ? sql`case when ${forms.updatedAt} = ${change.expected} then max(${forms.updatedAt} + 1, ${Date.now()}) else null end`
+      : sql`max(${forms.updatedAt} + 1, ${Date.now()})`;
+    statements.unshift(
       this.db
         .update(forms)
-        .set({ updatedAt: Date.now() })
+        .set({ ...change?.patch, updatedAt })
         .where(eq(forms.id, formId))
     );
 

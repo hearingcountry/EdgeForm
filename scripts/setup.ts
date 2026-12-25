@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import os from "node:os";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -9,7 +10,7 @@ const ROOT = process.cwd();
 const WRANGLER_CONFIG_PATH = path.join(ROOT, "wrangler.jsonc");
 const DB_NAME = "edgeform-db";
 
-function runPnpm(args: string[], opts?: { inherit?: boolean; stdinText?: string }): string {
+function runPnpm(args: string[], opts?: { inherit?: boolean }): string {
   const cmd = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
   if (opts?.inherit) {
     const result = spawnSync(cmd, args, {
@@ -23,24 +24,10 @@ function runPnpm(args: string[], opts?: { inherit?: boolean; stdinText?: string 
     return "";
   }
 
-  if (opts?.stdinText !== undefined) {
-    const result = spawnSync(cmd, args, {
-      cwd: ROOT,
-      input: opts.stdinText,
-      encoding: "utf-8",
-      shell: process.platform === "win32",
-    });
-    if (result.status !== 0) {
-      throw new Error(
-        `Command failed: pnpm ${args.join(" ")}\n${result.stderr || result.stdout}`
-      );
-    }
-    return result.stdout ?? "";
-  }
-
   return execFileSync(cmd, args, {
     cwd: ROOT,
     encoding: "utf-8",
+    stdio: ["ignore", "pipe", "pipe"],
     shell: process.platform === "win32",
   });
 }
@@ -80,7 +67,7 @@ function findOrCreateD1Database(): string {
       return existing.uuid;
     }
   } catch {
-    // Proceed to create
+    throw new Error("Could not list databases. Verify the Cloudflare account before retrying.")
   }
 
   console.log(`Creating D1 database "${DB_NAME}"...`);
@@ -136,8 +123,25 @@ async function main() {
       ? (await rl.question("4. Google OAuth Client Secret: ")).trim()
       : "";
 
+    // Check remote state before making changes. Never rotate an existing salt on retry.
+    const secrets: Record<string, string> = {};
+    let existing: { name: string }[];
+    try {
+      existing = JSON.parse(runPnpm(["exec", "wrangler", "secret", "list", "--format", "json"]));
+    } catch (error) {
+      const stderr = String((error as { stderr?: string }).stderr);
+      if (!/\b10007\b/.test(stderr)) throw new Error("Could not verify existing Worker secrets. Setup stopped.");
+      existing = []; // Worker does not exist yet.
+    }
+    if (!existing.some(({ name }) => name === "APP_SECRET")) secrets.APP_SECRET = crypto.randomBytes(32).toString("hex");
+    if (googleClientId && !googleClientSecret) throw new Error("Google client secret required.");
+    if (googleClientId) {
+      secrets.GOOGLE_CLIENT_ID = googleClientId;
+      secrets.GOOGLE_CLIENT_SECRET = googleClientSecret;
+    }
+
     const databaseId = findOrCreateD1Database();
-    updateWranglerJsonc({ databaseId, adminEmails });
+    updateWranglerJsonc({ databaseId, adminEmails: adminEmails || undefined });
     console.log("Updated wrangler.jsonc with D1 database_id and ADMIN_EMAILS.");
 
     console.log("\n5. Applying Drizzle SQL migrations to remote D1...");
@@ -147,29 +151,19 @@ async function main() {
     runPnpm(["run", "cf-typegen"], { inherit: true });
 
     console.log("\n7. Building and deploying EdgeForm Worker...");
-    runPnpm(["run", "deploy"], { inherit: true });
-
-    console.log("\n8. Configuring Worker secrets...");
-    const appSecret = crypto.randomBytes(32).toString("hex");
-    runPnpm(["exec", "wrangler", "secret", "put", "APP_SECRET"], {
-      stdinText: `${appSecret}\n`,
-    });
-    console.log("Set APP_SECRET.");
-
-    if (googleClientId && googleClientSecret) {
-      runPnpm(["exec", "wrangler", "secret", "put", "GOOGLE_CLIENT_ID"], {
-        stdinText: `${googleClientId}\n`,
-      });
-      runPnpm(["exec", "wrangler", "secret", "put", "GOOGLE_CLIENT_SECRET"], {
-        stdinText: `${googleClientSecret}\n`,
-      });
-      console.log("Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.");
-    } else {
-      console.log(
-        "\nSkipped Google OAuth secrets. Set them anytime with:\n" +
-          "  pnpm exec wrangler secret put GOOGLE_CLIENT_ID\n" +
-          "  pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET"
-      );
+    runPnpm(["run", "build"], { inherit: true });
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "edgeform-setup-"));
+    const file = path.join(dir, "bindings.json");
+    try {
+      const args = ["exec", "wrangler", "deploy"];
+      if (Object.keys(secrets).length) {
+        fs.writeFileSync(file, JSON.stringify(secrets), { mode: 0o600 });
+        args.push("--secrets-file", process.platform === "win32" ? '"' + file + '"' : file);
+      }
+      runPnpm(args, { inherit: true });
+    } finally {
+      fs.rmSync(file, { force: true });
+      fs.rmdirSync(dir);
     }
 
     console.log("\n========================================");

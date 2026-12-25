@@ -257,7 +257,11 @@ export const createFormSchema = z.object({
 export type CreateFormInput = z.input<typeof createFormSchema>;
 export type CreateFormParsed = z.infer<typeof createFormSchema>;
 
+const editableFields = z.array(formFieldSchema.omit({ position: true })).max(100);
+
 export const updateFormSchema = z.object({
+  expectedUpdatedAt: z.number().int().nonnegative().optional(),
+  fields: editableFields.optional(),
   title: z.string().trim().min(1).max(160).optional(),
   description: z.string().max(600).optional(),
   slug: slugSchema.optional(),
@@ -271,7 +275,7 @@ export const updateFormSchema = z.object({
 export type UpdateFormInput = z.infer<typeof updateFormSchema>;
 
 export const replaceFieldsSchema = z.object({
-  fields: z.array(formFieldSchema.omit({ position: true })).max(100),
+  fields: editableFields,
 });
 export type ReplaceFieldsInput = z.infer<typeof replaceFieldsSchema>;
 

@@ -1,3 +1,5 @@
+import { UploadsRepository } from "../uploads/uploads.repository";
+import { runInBackground } from "../../common/guards/optional-auth.guard";
 import { Hono } from "hono";
 import type { AppEnv } from "../../common/types/app-env";
 import { adminGuard } from "../../common/guards/admin.guard";
@@ -8,7 +10,7 @@ import { SubmissionsService } from "./submissions.service";
 
 export function createSubmissionsController(): Hono<AppEnv> {
   const router = new Hono<AppEnv>();
-  router.use("*", adminGuard());
+  router.use("*", adminGuard(true));
 
   const getService = (c: { get: (k: "db") => AppEnv["Variables"]["db"] }) => {
     const db = c.get("db");
@@ -77,6 +79,7 @@ export function createSubmissionsController(): Hono<AppEnv> {
     const formId = c.req.param("id")!;
     const submissionId = c.req.param("submissionId")!;
     await getService(c).deleteSubmission(user.id, formId, submissionId);
+    runInBackground(c, new UploadsRepository(c.get("db")).sweep(c.env.UPLOADS));
     return c.json({ ok: true });
   });
 

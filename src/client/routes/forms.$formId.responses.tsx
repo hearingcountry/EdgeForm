@@ -38,7 +38,7 @@ function FormResponsesPage() {
   const [page, setPage] = React.useState(1);
 
   const { data: auth } = useAuth();
-  const isAdmin = auth?.user?.role === "admin";
+  const isAdmin = auth?.user?.role === "admin" || auth?.user?.role === "creator";
   const { data: formsList } = useFormsList(isAdmin);
   const { data: formRes, isLoading: formLoading } = useFormDetail(formId);
   const { data: listRes, isLoading: listLoading } = useSubmissionsList(
@@ -225,17 +225,17 @@ function FormResponsesPage() {
                     dailyTimeline={analyticsRes?.dailyTimeline ?? []}
                     fields={analyticsRes?.fields ?? []}
                   />
-                  <AiSummaryCard
+                  {auth?.user?.role === "admin" && <AiSummaryCard
                     formId={form.id}
                     hasResponses={(analyticsRes?.totalSubmissions ?? 0) > 0}
-                  />
+                  />}
                 </>
               )}
             </TabsContent>
 
             <TabsContent value="funnel" className="space-y-4 pt-2">
               <FunnelAnalytics formId={form.id} />
-              <DeliveryLog formId={form.id} />
+              {auth?.user?.role === "admin" && <DeliveryLog formId={form.id} />}
             </TabsContent>
 
             <TabsContent value="table" className="pt-2">

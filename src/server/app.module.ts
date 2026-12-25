@@ -38,6 +38,12 @@ export function createAppModule() {
     })
   );
 
+  api.use("*", async (c, next) => {
+    if (c.env.ENVIRONMENT !== "development" && (c.env.APP_SECRET?.trim().length ?? 0) < 32) {
+      return c.json({ error: { code: "SETUP_REQUIRED", message: "Workspace setup is incomplete." } }, 503);
+    }
+    await next();
+  });
   api.use("*", DatabaseModule.middleware());
   api.use("*", optionalAuthGuard());
 

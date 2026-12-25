@@ -10,7 +10,7 @@ current().hydrate({ id: "demo", title: "A", fields: [] });
 current().updateMeta({ title: "B" });
 const pending = current().form;
 current().updateMeta({ title: "C" });
-current().markSaved(pending);
+current().markSaved(pending, pending);
 console.log("Late save (expected C, true):", current().form.title, current().metaDirty);
 
 const events = ["opened", "started", "abandoned", "submitted"].map((event, i) => ({

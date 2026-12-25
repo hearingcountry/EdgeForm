@@ -7,9 +7,11 @@ import type { User } from "@/shared/types";
  * so the Worker fails gracefully with actionable setup messages when unconfigured.
  */
 export interface WorkerBindings
-  extends Omit<Env, "ENVIRONMENT" | "ADMIN_EMAILS" | "APP_BASE_URL" | "UPLOADS"> {
+  extends Pick<Env, "DB"> {
   ENVIRONMENT?: string;
   ADMIN_EMAILS?: string;
+  EDGEFORM_MODE?: string;
+  CREATOR_EMAILS?: string;
   APP_BASE_URL?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;

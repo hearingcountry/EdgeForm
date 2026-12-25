@@ -67,7 +67,7 @@ export function UserMenu({ user }: UserMenuProps) {
               <span className="truncate text-sm font-medium text-foreground">
                 {user.name}
               </span>
-              {user.role === "admin" && (
+              {(user.role === "admin" || user.role === "creator") && (
                 <HugeiconsIcon
                   icon={Shield01Icon}
                   className="size-3.5 text-emerald-600 dark:text-emerald-400"
