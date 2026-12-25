@@ -17,7 +17,15 @@
     "db:migrate:remote": "wrangler d1 migrations apply edgeform-db --remote",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "verify": "pnpm roadmap:check && pnpm roadmap:test && pnpm typecheck && pnpm test --maxWorkers=3",
+    "session:start": "tsx scripts/session-start.ts",
+    "roadmap": "tsx scripts/roadmap/cli.ts",
+    "roadmap:show": "tsx scripts/roadmap/cli.ts show",
+    "roadmap:next": "tsx scripts/roadmap/cli.ts next",
+    "roadmap:sync": "tsx scripts/roadmap/cli.ts sync",
+    "roadmap:check": "tsx scripts/roadmap/cli.ts check",
+    "roadmap:test": "tsx --test scripts/roadmap/parse.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

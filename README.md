@@ -1,5 +1,7 @@
 # EdgeForm
 
+[Roadmap](ROADMAP.md) · [Progress](PROGRESS.md) · [Panduan pnpm roadmap](docs/roadmap/README.md) · [Audit produk dan teknis](docs/audit/README.md)
+
 > **The next step after Google Forms and Typeform: quick to build, enjoyable to answer, and fully yours.**
 
 EdgeForm is an independent, open-source form builder that runs on a single Cloudflare Worker + D1. It combines a fluid conversational form experience with database-enforced **1 Google Account = 1 Submission**, custom form theming, built-in response analytics, and clean CSV/JSON exports — deployed onto your own Cloudflare free tier with zero monthly seats or response caps.
