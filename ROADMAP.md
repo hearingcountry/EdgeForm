@@ -4,16 +4,16 @@
 
 Ringkasan semua paket. Detail, checklist, dan bukti ada di [docs/roadmap](docs/roadmap/README.md).
 
-Berdasarkan berkas paket per 2026-12-25. Kriteria selesai: **21/36** (58%).
+Berdasarkan berkas paket per 2026-12-25. Kriteria selesai: **26/36** (72%).
 
 ## Ringkasan per status
 
 | Status | Paket |
 |---|---|
-| Backlog | 5 |
+| Backlog | 3 |
 | In Progress | 2 |
 | Blocked | 0 |
-| Review | 0 |
+| Review | 2 |
 | Done | 6 |
 | Paused | 0 |
 | Cancelled | 0 |
@@ -40,7 +40,7 @@ Kriteria 13/15 · █████████░ · 87%
 
 ## Fase 3: Produksi dan integrasi
 
-Kriteria 6/19 · ███░░░░░░░ · 32%
+Kriteria 11/19 · ██████░░░░ · 58%
 
 | Paket | Judul | Status | Deployment | Kriteria | Branch |
 |---|---|---|---|---|---|
@@ -49,5 +49,5 @@ Kriteria 6/19 · ███░░░░░░░ · 32%
 | [P07](docs/roadmap/P07-deploy-template.md) | Template Deploy to Cloudflare | In Progress | — | 1/3 | `main` |
 | [P08](docs/roadmap/P08-scale.md) | Dashboard, analitik dan ekspor sesuai batas D1 | Done | — | 3/3 | `main` |
 | [P10](docs/roadmap/P10-hosted.md) | Pilot hosted dengan pemilik terisolasi | In Progress | — | 2/3 | `main` |
-| [P11](docs/roadmap/P11-deliveries.md) | Pengiriman webhook dan email yang dapat dipulihkan | Backlog | — | 0/2 | — |
-| [P12](docs/roadmap/P12-portable-forms.md) | Eksperimen ekspor dan impor desain form | Backlog | — | 0/3 | — |
+| [P11](docs/roadmap/P11-deliveries.md) | Pengiriman webhook dan email yang dapat dipulihkan | Review | — | 2/2 | — |
+| [P12](docs/roadmap/P12-portable-forms.md) | Eksperimen ekspor dan impor desain form | Review | — | 3/3 | — |
