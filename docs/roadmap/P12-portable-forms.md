@@ -34,5 +34,6 @@ Uji perpindahan desain antara layanan dan instalasi pribadi tanpa menyalin data 
 | Tes API ekspor, template, laporan, impor dan mode Classic/Conversational (Vitest integrasi) | Lulus 17/17 | `tests/integration/portable-import.test.ts` |
 | Pemeriksaan tipe (`pnpm typecheck`) | Lulus | — |
 | Build Worker dengan impor JSON template | Belum diverifikasi | — |
-| Uji browser dan alur UI impor | Belum diverifikasi (tidak ada UI pada paket ini) | — |
+| UI ekspor (menu "Ekspor desain") dan impor (dialog "Impor" dengan laporan kompatibilitas) | Browser (lokal, 1440 px, mode gelap): "Ekspor desain" mengunduh `survei-kepuasan-audit.edgeform.json` (1.320 byte, format `edgeform-form`, tanpa nilai jawaban). Dialog "Impor" menampilkan tiga template dan "Berkas JSON"; Event RSVP menampilkan "Kompatibel, 0 error · 0 peringatan"; "Impor sebagai draft" membuka builder draf baru. Dialog juga diperiksa di 390 px mode terang. Impor berkas JSON dan laporan tidak kompatibel belum diuji. Typecheck lulus. | `src/client/features/forms/components/import-form-dialog.tsx`, `src/client/features/forms/hooks/usePortable.ts` |
+| Uji browser alur impor di lebar 390/768/1440 px, mode terang dan gelap | Belum lengkap: dialog di 1440 px gelap dan 390 px terang; 768 px dan mode sebaliknya belum. | — |
 | Commit | Belum di-commit | — |

@@ -37,5 +37,5 @@ Pastikan gangguan provider dapat ditangani setelah respons tersimpan.
 | Dua daftar pengiriman bersamaan untuk satu baris stale: webhook terkirim sekali (tanpa klaim: dua kali) | Lulus | `tests/integration/deliveries-recovery.test.ts` |
 | Regresi tanda tangan dan API automation | Lulus | `tests/automation-signature.test.ts`, `tests/integration/automation-api.test.ts` |
 | Penerima nyata yang mendeduplikasi `Idempotency-Key` | Belum diuji | — |
-| Tombol tinjau dan ulang di UI Responses/Automation | Belum diverifikasi (API saja; `src/client/**` di luar paket ini) | — |
+| Tombol "Coba lagi" di DeliveryLog (baris `failed`, tidak untuk `webhook.test`): pending, toast, daftar disegarkan | Browser (lokal, webhook tiruan yang selalu 500, 1440 dan 390 px): tombol tampil di baris `failed` dan terlihat di 390 px; klik menaikkan `attempts` 3 → 6 (API) dan status tetap `failed`. Toast dan penyegaran baris tidak diperiksa. Typecheck lulus. | `src/client/features/automation/components/delivery-log.tsx`, [audit gelap](../audit/dark-mode.md) |
 | Rekonsiliasi terjadwal (cron) | Belum ada; berjalan saat pemilik membuka daftar pengiriman | — |

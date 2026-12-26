@@ -4,16 +4,16 @@
 
 Ringkasan semua paket. Detail, checklist, dan bukti ada di [docs/roadmap](docs/roadmap/README.md).
 
-Berdasarkan berkas paket per 2026-12-25. Kriteria selesai: **26/36** (72%).
+Berdasarkan berkas paket per 2026-12-25. Kriteria selesai: **28/36** (78%).
 
 ## Ringkasan per status
 
 | Status | Paket |
 |---|---|
-| Backlog | 3 |
+| Backlog | 2 |
 | In Progress | 2 |
 | Blocked | 0 |
-| Review | 2 |
+| Review | 3 |
 | Done | 6 |
 | Paused | 0 |
 | Cancelled | 0 |
@@ -28,12 +28,12 @@ Kriteria 2/2 · ██████████ · 100%
 
 ## Fase 2: Form Pintar dan pengalaman pengguna
 
-Kriteria 13/15 · █████████░ · 87%
+Kriteria 15/15 · ██████████ · 100%
 
 | Paket | Judul | Status | Deployment | Kriteria | Branch |
 |---|---|---|---|---|---|
 | [P01](docs/roadmap/P01-smart-forms.md) | Form Pintar, funnel dan otomasi | Done | — | 3/3 | `main` |
-| [P02](docs/roadmap/P02-dark-mode.md) | Audit mode gelap | Backlog | — | 0/2 | — |
+| [P02](docs/roadmap/P02-dark-mode.md) | Audit mode gelap | Review | — | 2/2 | — |
 | [P05](docs/roadmap/P05-save-publish.md) | Simpan dan terbitkan versi yang konsisten | Done | — | 3/3 | `main` |
 | [P06](docs/roadmap/P06-access-files.md) | Akses pemilik dan siklus hidup lampiran | Done | — | 4/4 | `main` |
 | [P09](docs/roadmap/P09-funnel.md) | Akurasi funnel dan cakupan ringkasan AI | Done | — | 3/3 | `main` |
