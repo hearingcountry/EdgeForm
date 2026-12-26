@@ -10,6 +10,7 @@ import { AuthRepository } from "./auth.repository";
 import {
   BadRequestException,
   ForbiddenException,
+  NotFoundException,
   UnauthorizedException,
 } from "../../common/exceptions/http.exception";
 import {
@@ -208,6 +209,13 @@ export class AuthService {
   async logout(sessionIdHash: string | null): Promise<void> {
     if (!sessionIdHash) return;
     await this.authRepo.deleteSession(sessionIdHash);
+  }
+
+  /** Returns the R2 keys to delete; the caller owns the bucket. */
+  async deleteAccount(userId: string): Promise<string[]> {
+    const keys = await this.authRepo.deleteAccount(userId);
+    if (!keys) throw new NotFoundException("Account not found.");
+    return keys;
   }
 
   private async issueSession(userId: string): Promise<string> {

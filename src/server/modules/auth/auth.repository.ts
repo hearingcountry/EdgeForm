@@ -1,9 +1,32 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray, like, sql } from "drizzle-orm";
 import type { Database, UserRow } from "../../database";
-import { sessions, users } from "../../database";
+import { fileUploads, forms, sessions, users } from "../../database";
+import { UPLOAD_OBJECT_PREFIX } from "../uploads/uploads.repository";
 
 export class AuthRepository {
   constructor(private readonly db: Database) {}
+
+  /**
+   * Deletes the user. Sessions, forms and everything under those forms (fields,
+   * responses, uploads, funnel and delivery rows) cascade. Returns null when no
+   * user matched; otherwise the R2 keys of the uploads that were removed.
+   */
+  async deleteAccount(userId: string): Promise<string[] | null> {
+    const ownedFormIds = this.db.select({ id: forms.id }).from(forms).where(eq(forms.ownerId, userId));
+    // Capture object keys in the same batch as the cascading delete, as FormsRepository.deleteForm does.
+    const [objects, removed] = await this.db.batch([
+      this.db
+        .select({ key: fileUploads.storageKey })
+        .from(fileUploads)
+        .where(and(
+          inArray(fileUploads.formId, ownedFormIds),
+          like(fileUploads.storageKey, `${UPLOAD_OBJECT_PREFIX}%`)
+        )),
+      this.db.delete(users).where(eq(users.id, userId)).returning({ id: users.id }),
+    ]);
+    if (removed.length === 0) return null;
+    return objects.map(({ key }) => key);
+  }
 
   async findUserByGoogleSub(googleSub: string): Promise<UserRow | null> {
     const rows = await this.db

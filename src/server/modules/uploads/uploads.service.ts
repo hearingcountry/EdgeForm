@@ -105,6 +105,17 @@ export function collectUploadIds(answers: Record<string, unknown>): string[] {
   return ids;
 }
 
+/** Deletes R2 objects in batches of 1,000. Failures are logged; the D1 rows are already gone. */
+export async function deleteUploadObjects(bucket: R2Bucket, keys: string[], scopeId: string) {
+  for (let index = 0; index < keys.length; index += 1_000) {
+    try {
+      await bucket.delete(keys.slice(index, index + 1_000));
+    } catch (error) {
+      logError("upload_object_cleanup_failed", { scopeId, error: String(error) });
+    }
+  }
+}
+
 export interface UploadResult {
   upload: {
     id: string;

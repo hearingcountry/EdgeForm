@@ -27,3 +27,9 @@ export const devLoginSchema = z.object({
   role: userRoleSchema.optional(),
 });
 export type DevLoginInput = z.infer<typeof devLoginSchema>;
+
+/** Explicit confirmation required before an account and all of its forms are deleted. */
+export const deleteAccountSchema = z.object({
+  confirm: z.literal("DELETE"),
+});
+export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;

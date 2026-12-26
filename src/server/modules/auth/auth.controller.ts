@@ -7,9 +7,14 @@ import {
   SESSION_COOKIE_NAME,
   SESSION_TTL_MS,
 } from "../../common/guards/optional-auth.guard";
+import {
+  ForbiddenException,
+  UnauthorizedException,
+} from "../../common/exceptions/http.exception";
 import { sanitizeReturnPath } from "../../common/utils/crypto.util";
 import { parseJsonBody } from "../../common/pipes/zod-validation.pipe";
-import { devLoginSchema } from "@/shared/schemas/auth.schema";
+import { deleteUploadObjects } from "../uploads/uploads.service";
+import { deleteAccountSchema, devLoginSchema } from "@/shared/schemas/auth.schema";
 
 const OAUTH_STATE_COOKIE = "edgeform_oauth_state";
 const OAUTH_VERIFIER_COOKIE = "edgeform_oauth_verifier";
@@ -129,6 +134,23 @@ export function createAuthController(): Hono<AppEnv> {
     const session = c.get("session");
     await service.logout(session?.id ?? null);
     deleteCookie(c, SESSION_COOKIE_NAME, { path: "/" });
+    return c.json({ ok: true });
+  });
+
+  // Deletes the account and every form it owns. Only the owner or an admin may call it.
+  router.delete("/users/:id", async (c) => {
+    const user = c.get("user");
+    if (!user) throw new UnauthorizedException("Please sign in to continue.");
+    const userId = c.req.param("id");
+    if (user.id !== userId && user.role !== "admin") {
+      throw new ForbiddenException("Only the account owner or an administrator can delete this account.");
+    }
+    await parseJsonBody(c, deleteAccountSchema);
+    const keys = await getService(c).deleteAccount(userId);
+    if (c.env.UPLOADS && keys.length > 0) {
+      await deleteUploadObjects(c.env.UPLOADS, keys, userId);
+    }
+    if (user.id === userId) deleteCookie(c, SESSION_COOKIE_NAME, { path: "/" });
     return c.json({ ok: true });
   });
 

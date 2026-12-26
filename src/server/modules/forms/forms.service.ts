@@ -102,9 +102,18 @@ function randomShortSuffix(): string {
 export class FormsService {
   constructor(private readonly formsRepo: FormsRepository, private readonly limit?: number) {}
 
-  private async checkCapacity(ownerId: string) {
-    if (this.limit && await this.formsRepo.countByOwner(ownerId) >= this.limit) {
-      throw new ConflictException("Hosted form limit reached. Remove an unused form first.", "FORM_LIMIT");
+  /** The quota check runs inside the insert batch, so concurrent creates cannot overshoot. */
+  private async insertForm(
+    input: Omit<Parameters<FormsRepository["createWithFields"]>[0], "maxForms">,
+    fields: Parameters<FormsRepository["createWithFields"]>[1]
+  ): Promise<void> {
+    try {
+      await this.formsRepo.createWithFields({ ...input, maxForms: this.limit }, fields);
+    } catch (error) {
+      if (this.limit && await this.formsRepo.countByOwner(input.ownerId) >= this.limit) {
+        throw new ConflictException("Hosted form limit reached. Remove an unused form first.", "FORM_LIMIT");
+      }
+      throw error;
     }
   }
 
@@ -163,7 +172,6 @@ export class FormsService {
   }
 
   async createForm(ownerId: string, input: CreateFormParsed): Promise<FormDetail> {
-    await this.checkCapacity(ownerId);
     const slug = input.slug
       ? await this.ensureUniqueSlug(input.slug)
       : await this.generateAvailableSlug(input.title);
@@ -178,7 +186,7 @@ export class FormsService {
       pipeFrom: field.pipeFrom ?? null,
     }));
 
-    await this.formsRepo.createWithFields(
+    await this.insertForm(
       {
         id,
         ownerId,
@@ -271,7 +279,6 @@ export class FormsService {
   }
 
   async duplicateForm(ownerId: string, formId: string): Promise<FormDetail> {
-    await this.checkCapacity(ownerId);
     const source = await this.getOwnerFormDetail(ownerId, formId);
     const copyTitle = `${source.title} (Copy)`.slice(0, 160);
     const slug = await this.generateAvailableSlug(`${source.slug}-copy`);
@@ -316,7 +323,7 @@ export class FormsService {
       },
     }));
 
-    await this.formsRepo.createWithFields(
+    await this.insertForm(
       {
         id: newId,
         ownerId,

@@ -4,7 +4,7 @@ import type { AppEnv } from "../../common/types/app-env";
 import { adminGuard } from "../../common/guards/admin.guard";
 import { runInBackground } from "../../common/guards/optional-auth.guard";
 import { parseJsonBody } from "../../common/pipes/zod-validation.pipe";
-import { logError } from "../../common/utils/logger.util";
+import { deleteUploadObjects } from "../uploads/uploads.service";
 import { FormsRepository } from "./forms.repository";
 import { FormsService } from "./forms.service";
 import {
@@ -82,14 +82,4 @@ export function createFormsController(): Hono<AppEnv> {
   });
 
   return router;
-}
-
-async function deleteUploadObjects(bucket: R2Bucket, keys: string[], formId: string) {
-  for (let index = 0; index < keys.length; index += 1_000) {
-    try {
-      await bucket.delete(keys.slice(index, index + 1_000));
-    } catch (error) {
-      logError("form_upload_cleanup_failed", { formId, error: String(error) });
-    }
-  }
 }

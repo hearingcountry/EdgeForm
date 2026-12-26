@@ -123,9 +123,14 @@ export class FormsRepository {
       status: "draft" | "published" | "closed";
       closesAt: number | null;
       now: number;
+      /** Owner quota. A full quota makes created_at NULL, aborting the whole batch atomically. */
+      maxForms?: number;
     },
     initialFields: Array<Omit<FormField, "position">>
   ): Promise<void> {
+    const createdAt = formInput.maxForms === undefined
+      ? formInput.now
+      : sql<number>`case when (select count(*) from ${forms} where ${forms.ownerId} = ${formInput.ownerId}) < ${formInput.maxForms} then ${formInput.now} else null end`;
     const insertFormStmt = this.db.insert(forms).values({
       id: formInput.id,
       ownerId: formInput.ownerId,
@@ -138,7 +143,7 @@ export class FormsRepository {
       requireGoogleLogin: formInput.requireGoogleLogin ? 1 : 0,
       status: formInput.status,
       closesAt: formInput.closesAt,
-      createdAt: formInput.now,
+      createdAt,
       updatedAt: formInput.now,
     });
 
