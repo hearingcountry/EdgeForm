@@ -8,8 +8,8 @@
 - **Verifikasi lokal** `pnpm verify` lulus dengan 140 tes aplikasi dan validasi roadmap. Tes integrasi lulus pada 13 berkas, 45 tes sebelum penambahan tes terakhir. Instalasi bersih, migrasi D1 lokal dan Wrangler dry-run belum diulang pada sesi ini.
 - **VM baru** Ikuti [langkah pengembangan](README.md#local-development). Salin `local.env.example` menjadi `.dev.vars` hanya untuk pengembangan lokal.
 - **Produksi** Belum deploy atau migrasi remote. Uji Google OAuth, R2, webhook dan provider nyata masih terbuka. [Pilot hosted](docs/hosted-pilot.md) terbatas undangan.
-- **Berikutnya** Verifikasi browser P05, P08, P09 dan P02 pada 390, 768 dan 1440 px. Kriteria P05, P08 dan P09 sudah tercentang, tetapi cek browser belum dilakukan. Lalu uji template P07 di akun bersih setelah ada otorisasi. Lihat [audit awal](docs/audit/README.md).
-- **Risiko terbuka** Klien `POST /events` tidak lagi dapat mengirim `submitted`, tetapi `vid` palsu pada submit sungguhan masih terhitung selesai. `submissionGap` tidak dapat mendeteksinya. Tes dashboard lintas halaman memakai batas UTC dan bisa bergeser sehari jika dijalankan tepat saat tengah malam UTC.
+- **Berikutnya** Pasang library browser di host (`sudo` diperlukan) agar audit P02 bisa jalan, lalu cek P02, P05, P08 dan P09 pada 390, 768 dan 1440 px. Kriteria P05, P08 dan P09 sudah tercentang, tetapi cek browser belum dilakukan. Untuk P10: putuskan apakah tabel laporan penyalahgunaan boleh ditambahkan (perlu migrasi). Lalu uji template P07 di akun bersih setelah ada otorisasi. Lihat [audit awal](docs/audit/README.md).
+- **Risiko terbuka** Klien `POST /events` tidak lagi dapat mengirim `submitted`, tetapi `vid` palsu pada submit sungguhan masih terhitung selesai. `submissionGap` tidak dapat mendeteksinya. Tes dashboard lintas halaman memakai batas UTC dan bisa bergeser sehari jika dijalankan tepat saat tengah malam UTC. Hapus akun belum menghapus `respondentEmail` dan `respondentName` pada form milik pemilik lain. Jika hapus R2 gagal setelah baris D1 terhapus, objek menjadi yatim dan hanya dicatat di log (`upload_object_cleanup_failed`). Batas respons dan file masih lunak.
 
 ## Pekerjaan aktif
 
@@ -29,6 +29,7 @@ Lihat [catatan keputusan](docs/decisions/README.md). Push dan deploy produksi me
 
 ## Log sesi
 
+- 2026-12-25 — P10 kriteria 3 sebagian (belum dicentang): batas form keras dan atomik, endpoint hapus akun (`DELETE /api/auth/users/:id`, konfirmasi `DELETE`), dan dokumentasi pemulihan. Laporan penyalahgunaan butuh migrasi yang belum disetujui. P02 terhambat karena library browser belum terpasang. `pnpm verify` lulus 144 tes; tes integrasi 49/49. Belum di-commit.
 - 2026-12-25 — Subagen menyelesaikan P05 kriteria 3, P08 kriteria 2, dan pengetatan `submitted` di `POST /events`. Commit `7f0e110`, `f3ddb7f`, `f1df0c1`, `3f4c18a`, `78565c0` dan `eeec7db` di-push ke `main`. P05, P08 dan P09 ditetapkan Done atas permintaan pemilik; cek browser 390/768/1440 px belum dilakukan. `pnpm verify` lulus 140 tes.
 - 2026-12-25 — Implementasi pilot dan proteksi data. Simulasi ulang menunjukkan edit C bertahan, sesi selesai tidak dihitung keluar dan agregasi memakai maksimal dua parameter pada 101 form.
 - 2026-12-25 — Menambahkan [aturan agen](.agents/rules/README.md), riset dan audit. Simulasi mereproduksi edit tertimpa, status funnel ganda dan query 101 parameter untuk 100 form.
