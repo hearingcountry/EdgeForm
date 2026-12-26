@@ -99,3 +99,4 @@ Endpoint baru yang ditambahkan:
 
 - 2026-12-22 — Menguji Form Pintar, funnel, otomasi, AI simulasi dan R2 lokal.
 - 2026-12-25 — Memindahkan status E1–E5 dan F1–F5 ke paket roadmap dan mengarsipkan catatan sebelumnya.
+- 2026-12-25 — Menambahkan panduan agen untuk pengelolaan paket, verifikasi, migrasi D1 dan deploy EdgeForm.

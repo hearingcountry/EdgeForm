@@ -1,7 +1,7 @@
 ---
 id: P06
 title: Akses pemilik dan siklus hidup lampiran
-status: In Progress
+status: Done
 priority: tinggi
 phase: 2
 wave: 1

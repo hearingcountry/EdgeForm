@@ -11,10 +11,10 @@ Berdasarkan berkas paket per 2026-12-25. Kriteria selesai: **21/36** (58%).
 | Status | Paket |
 |---|---|
 | Backlog | 5 |
-| In Progress | 3 |
+| In Progress | 2 |
 | Blocked | 0 |
 | Review | 0 |
-| Done | 5 |
+| Done | 6 |
 | Paused | 0 |
 | Cancelled | 0 |
 
@@ -35,7 +35,7 @@ Kriteria 13/15 · █████████░ · 87%
 | [P01](docs/roadmap/P01-smart-forms.md) | Form Pintar, funnel dan otomasi | Done | — | 3/3 | `main` |
 | [P02](docs/roadmap/P02-dark-mode.md) | Audit mode gelap | Backlog | — | 0/2 | — |
 | [P05](docs/roadmap/P05-save-publish.md) | Simpan dan terbitkan versi yang konsisten | Done | — | 3/3 | `main` |
-| [P06](docs/roadmap/P06-access-files.md) | Akses pemilik dan siklus hidup lampiran | In Progress | — | 4/4 | `main` |
+| [P06](docs/roadmap/P06-access-files.md) | Akses pemilik dan siklus hidup lampiran | Done | — | 4/4 | `main` |
 | [P09](docs/roadmap/P09-funnel.md) | Akurasi funnel dan cakupan ringkasan AI | Done | — | 3/3 | `main` |
 
 ## Fase 3: Produksi dan integrasi
