@@ -8,7 +8,8 @@ wave: 3
 depends_on: [P08]
 branch: main
 commits: ["7c83ea8"]
-deployment: Pending
+deployment: Live
+deploy_ref: a553a685-a58f-42ed-a51e-9023b331e569
 updated: 2026-12-26
 ---
 

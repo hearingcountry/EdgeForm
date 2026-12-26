@@ -8,7 +8,8 @@ wave: 3
 depends_on: [P08]
 branch: main
 commits: ["7c83ea8"]
-deployment: Pending
+deployment: Live
+deploy_ref: a553a685-a58f-42ed-a51e-9023b331e569
 updated: 2026-12-26
 ---
 
@@ -32,4 +33,4 @@ Bantu pemilik mencari dan menindaklanjuti respons secara andal.
 | Browser lokal | Tabel respons 390, 768 dan 1440 px, terang dan gelap: kontrol dan lebar halaman diperiksa. Pencarian dan status dibaca, bintang, selesai dicoba lalu status dikembalikan. Tautan hasil pencarian global membuka tabel dengan kata pencarian. | ego-browser, 2026-12-26 |
 | Batas | Tabel pada 390 px memerlukan gulir horizontal. Pencarian global menampilkan maksimal 25 hasil dan membaca JSON jawaban. Pembaca layar dan D1 remote belum diuji. | — |
 
-Migrasi 0004 dibuat atas persetujuan pemilik dan diterapkan pada D1 lokal. Migrasi produksi belum dijalankan.
+Migrasi 0004 dibuat atas persetujuan pemilik dan diterapkan pada D1 lokal. Migrasi produksi diterapkan 2026-12-26.

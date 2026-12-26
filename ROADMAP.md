@@ -51,5 +51,5 @@ Kriteria 17/25 · ███████░░░ · 68%
 | [P10](docs/roadmap/P10-hosted.md) | Pilot hosted dengan pemilik terisolasi | In Progress | — | 2/3 | `main` |
 | [P11](docs/roadmap/P11-deliveries.md) | Pengiriman webhook dan email yang dapat dipulihkan | Done | — | 2/2 | `main` |
 | [P12](docs/roadmap/P12-portable-forms.md) | Eksperimen ekspor dan impor desain form | Done | — | 3/3 | `main` |
-| [P13](docs/roadmap/P13-dashboard.md) | Dashboard dan akurasi statistik | Done | Pending | 3/3 | `main` |
-| [P14](docs/roadmap/P14-response-inbox.md) | Response Inbox dan pencarian | Done | Pending | 3/3 | `main` |
+| [P13](docs/roadmap/P13-dashboard.md) | Dashboard dan akurasi statistik | Done | Live | 3/3 | `main` |
+| [P14](docs/roadmap/P14-response-inbox.md) | Response Inbox dan pencarian | Done | Live | 3/3 | `main` |
