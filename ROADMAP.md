@@ -13,8 +13,8 @@ Berdasarkan berkas paket per 2026-12-26. Kriteria selesai: **28/36** (78%).
 | Backlog | 2 |
 | In Progress | 2 |
 | Blocked | 0 |
-| Review | 3 |
-| Done | 6 |
+| Review | 0 |
+| Done | 9 |
 | Paused | 0 |
 | Cancelled | 0 |
 
@@ -33,7 +33,7 @@ Kriteria 15/15 · ██████████ · 100%
 | Paket | Judul | Status | Deployment | Kriteria | Branch |
 |---|---|---|---|---|---|
 | [P01](docs/roadmap/P01-smart-forms.md) | Form Pintar, funnel dan otomasi | Done | — | 3/3 | `main` |
-| [P02](docs/roadmap/P02-dark-mode.md) | Audit mode gelap | Review | — | 2/2 | — |
+| [P02](docs/roadmap/P02-dark-mode.md) | Audit mode gelap | Done | — | 2/2 | `main` |
 | [P05](docs/roadmap/P05-save-publish.md) | Simpan dan terbitkan versi yang konsisten | Done | — | 3/3 | `main` |
 | [P06](docs/roadmap/P06-access-files.md) | Akses pemilik dan siklus hidup lampiran | Done | — | 4/4 | `main` |
 | [P09](docs/roadmap/P09-funnel.md) | Akurasi funnel dan cakupan ringkasan AI | Done | — | 3/3 | `main` |
@@ -49,5 +49,5 @@ Kriteria 11/19 · ██████░░░░ · 58%
 | [P07](docs/roadmap/P07-deploy-template.md) | Template Deploy to Cloudflare | In Progress | — | 1/3 | `main` |
 | [P08](docs/roadmap/P08-scale.md) | Dashboard, analitik dan ekspor sesuai batas D1 | Done | — | 3/3 | `main` |
 | [P10](docs/roadmap/P10-hosted.md) | Pilot hosted dengan pemilik terisolasi | In Progress | — | 2/3 | `main` |
-| [P11](docs/roadmap/P11-deliveries.md) | Pengiriman webhook dan email yang dapat dipulihkan | Review | — | 2/2 | — |
-| [P12](docs/roadmap/P12-portable-forms.md) | Eksperimen ekspor dan impor desain form | Review | — | 3/3 | — |
+| [P11](docs/roadmap/P11-deliveries.md) | Pengiriman webhook dan email yang dapat dipulihkan | Done | — | 2/2 | `main` |
+| [P12](docs/roadmap/P12-portable-forms.md) | Eksperimen ekspor dan impor desain form | Done | — | 3/3 | `main` |

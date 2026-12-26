@@ -1,15 +1,15 @@
 ---
 id: P11
 title: Pengiriman webhook dan email yang dapat dipulihkan
-status: Review
+status: Done
 priority: sedang
 phase: 3
 wave: 2
 depends_on: [P06]
-branch: null
-commits: []
+branch: main
+commits: ["338083e", "6f6fe1f"]
 deployment: "—"
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # P11 — Pengiriman webhook dan email yang dapat dipulihkan
@@ -29,7 +29,7 @@ Pastikan gangguan provider dapat ditangani setelah respons tersimpan.
 
 | Pemeriksaan | Hasil | Bukti |
 |---|---|---|
-| Implementasi | Belum diverifikasi | — |
+| Verifikasi ulang di `main` | Lulus | `pnpm verify` 182/182 dan integrasi 81/81 pada `24308ca` (2026-12-26) |
 | Rekonsiliasi: baris `pending` lama dikirim ulang, `attempts` bertambah, status akhir `delivered` atau `failed` (tanpa Worker, provider tiruan) | Lulus | `tests/integration/deliveries-recovery.test.ts` |
 | Timeout berulang berakhir `failed` dengan `attempts` 1 + 3 | Lulus | `tests/integration/deliveries-recovery.test.ts` |
 | Pemilik mengulang webhook gagal dengan `Idempotency-Key` yang sama dengan id pengiriman; pengiriman `delivered` ditolak 409 | Lulus | `tests/integration/deliveries-recovery.test.ts` |
