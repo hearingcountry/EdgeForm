@@ -822,9 +822,9 @@ export function FormPlayer({
                     </span>
                     <HugeiconsIcon icon={ArrowRight01Icon} className="size-4" />
                   </button>
-                  <span className="hidden items-center gap-1 text-xs opacity-60 sm:inline-flex">
+                  <span className="hidden items-center gap-1 text-xs opacity-80 sm:inline-flex">
                     <span>press</span>
-                    <Kbd>Enter</Kbd>
+                    <Kbd className="bg-transparent text-current">Enter</Kbd>
                   </span>
                 </>
               )}
@@ -855,12 +855,12 @@ export function FormPlayer({
                 )}
 
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2 text-xs font-medium opacity-60">
+                  <div className="flex items-center gap-2 text-xs font-medium opacity-80">
                     <span className="font-mono tabular-nums">
                       {stepIndex + 1} / {visibleTotal}
                     </span>
                     {currentField.effectiveRequired && (
-                      <span className="text-destructive">Wajib</span>
+                      <span className="text-red-700">Wajib</span>
                     )}
                   </div>
                   <label
@@ -928,9 +928,9 @@ export function FormPlayer({
                         className="size-4"
                       />
                     </button>
-                    <span className="hidden items-center gap-1 text-xs opacity-60 sm:inline-flex">
+                    <span className="hidden items-center gap-1 text-xs opacity-80 sm:inline-flex">
                       <span>press</span>
-                      <Kbd>Enter</Kbd>
+                      <Kbd className="bg-transparent text-current">Enter</Kbd>
                     </span>
                   </div>
 
@@ -1058,7 +1058,7 @@ export function FormPlayer({
 
       {/* Subtle Footer + Conversational Keyboard Hints */}
       {!embedded && (
-        <footer className="flex flex-wrap items-center justify-center gap-4 px-4 py-4 text-center text-[11px] opacity-50">
+        <footer className="flex flex-wrap items-center justify-center gap-4 px-4 py-4 text-center text-[11px] opacity-75">
           {form.layoutMode === "conversational" && screen === "questions" && (
             <span className="hidden items-center gap-2 sm:inline-flex">
               <span>Shortcuts:</span>

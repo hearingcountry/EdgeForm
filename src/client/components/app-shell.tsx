@@ -43,9 +43,9 @@ interface AppShellProps {
 
 const FORM_BADGE_TONES = [
   "bg-[#7c3aed] text-white",
-  "bg-[#0ea5e9] text-white",
-  "bg-[#10b981] text-white",
-  "bg-[#f97316] text-white",
+  "bg-[#0369a1] text-white",
+  "bg-[#047857] text-white",
+  "bg-[#c2410c] text-white",
   "bg-[#e11d74] text-white",
 ] as const;
 

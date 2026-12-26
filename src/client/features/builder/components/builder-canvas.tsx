@@ -332,14 +332,15 @@ export function BuilderCanvas() {
             </div>
           ) : activeField ? (
             <div className="space-y-5">
-              <div className="flex items-center gap-2 text-xs font-medium opacity-65">
+              {/* Paper card uses form colours, so app tokens (text-destructive) are too faint here. */}
+              <div className="flex items-center gap-2 text-xs font-medium opacity-80">
                 <span className="font-mono tabular-nums">
                   Question {activeFieldIndex + 1}
                 </span>
                 <span>·</span>
                 <span>{FIELD_TYPE_MAP[activeField.type].label}</span>
                 {activeField.isRequired && (
-                  <span className="text-destructive">Required</span>
+                  <span className="text-red-700">Required</span>
                 )}
               </div>
 

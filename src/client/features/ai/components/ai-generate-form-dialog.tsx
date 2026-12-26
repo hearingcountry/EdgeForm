@@ -111,9 +111,9 @@ export function AiGenerateFormDialog({
       <DialogTrigger
         render={
           trigger ?? (
-            <Button variant="outline" size="sm">
+            <Button variant="outline" size="sm" aria-label="Buat dengan AI">
               <HugeiconsIcon icon={AiMagicIcon} className="size-3.5" />
-              <span>Buat dengan AI</span>
+              <span className="hidden sm:inline">Buat dengan AI</span>
             </Button>
           )
         }
