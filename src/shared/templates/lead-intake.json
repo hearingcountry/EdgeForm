@@ -1,0 +1,51 @@
+{
+  "format": "edgeform-form",
+  "version": 1,
+  "form": {
+    "title": "Sales lead intake",
+    "description": "Tell us what you need and we will reply within one business day.",
+    "layoutMode": "conversational",
+    "requireGoogleLogin": false,
+    "settings": {
+      "welcomeScreen": { "enabled": true, "title": "Sales lead intake", "description": "", "buttonText": "Start" },
+      "thankYouScreen": { "title": "Thanks!", "description": "A teammate will be in touch.", "redirectUrl": "", "redirectLabel": "Continue" },
+      "hiddenFieldIds": ["utm-source"],
+      "hiddenDefaults": { "utm-source": "{company}-website" }
+    },
+    "fields": [
+      { "id": "company", "type": "short_text", "label": "Company name", "isRequired": true },
+      {
+        "id": "company-echo",
+        "type": "short_text",
+        "label": "Company",
+        "description": "Please confirm the spelling of {company}.",
+        "pipeFrom": "company",
+        "isRequired": false
+      },
+      {
+        "id": "need",
+        "type": "single_choice",
+        "label": "What do you need help with?",
+        "isRequired": true,
+        "options": {
+          "choices": [
+            { "id": "pricing", "label": "Pricing" },
+            { "id": "demo", "label": "Demo" },
+            { "id": "support", "label": "Support" }
+          ]
+        }
+      },
+      {
+        "id": "budget",
+        "type": "number",
+        "label": "What is your monthly budget in USD?",
+        "isRequired": true,
+        "logic": {
+          "action": "show",
+          "conditions": [{ "id": "budget-when-pricing", "sourceFieldId": "need", "operator": "equals", "value": "Pricing" }]
+        }
+      },
+      { "id": "utm-source", "type": "short_text", "label": "Source", "isRequired": false }
+    ]
+  }
+}

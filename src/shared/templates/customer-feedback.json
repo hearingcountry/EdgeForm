@@ -1,0 +1,45 @@
+{
+  "format": "edgeform-form",
+  "version": 1,
+  "form": {
+    "title": "Customer feedback",
+    "description": "Tell us how we did.",
+    "layoutMode": "classic",
+    "requireGoogleLogin": false,
+    "settings": {
+      "welcomeScreen": { "enabled": false, "title": "", "description": "", "buttonText": "Start" },
+      "thankYouScreen": { "title": "Thank you!", "description": "Your feedback has been recorded.", "redirectUrl": "", "redirectLabel": "Continue" }
+    },
+    "fields": [
+      { "id": "name", "type": "short_text", "label": "Your name", "isRequired": true },
+      {
+        "id": "rating",
+        "type": "rating",
+        "label": "How would you rate your experience, {name}?",
+        "isRequired": true,
+        "options": { "rating": { "min": 1, "max": 5, "minLabel": "Poor", "maxLabel": "Excellent" } }
+      },
+      {
+        "id": "what-went-wrong",
+        "type": "long_text",
+        "label": "What went wrong?",
+        "isRequired": false,
+        "logic": {
+          "action": "require",
+          "conditions": [{ "id": "required-when-low", "sourceFieldId": "rating", "operator": "less_than", "value": "3" }]
+        }
+      },
+      {
+        "id": "follow-up",
+        "type": "short_text",
+        "label": "Can we follow up with you, {name}?",
+        "isRequired": false,
+        "validation": { "format": "email" },
+        "logic": {
+          "action": "show",
+          "conditions": [{ "id": "show-when-low", "sourceFieldId": "rating", "operator": "less_than", "value": "3" }]
+        }
+      }
+    ]
+  }
+}

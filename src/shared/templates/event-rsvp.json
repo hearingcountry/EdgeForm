@@ -1,0 +1,35 @@
+{
+  "format": "edgeform-form",
+  "version": 1,
+  "form": {
+    "title": "Event RSVP",
+    "description": "Confirm your attendance in under a minute.",
+    "layoutMode": "conversational",
+    "requireGoogleLogin": false,
+    "settings": {
+      "welcomeScreen": { "enabled": true, "title": "Event RSVP", "description": "", "buttonText": "Start" },
+      "thankYouScreen": { "title": "See you there!", "description": "Your RSVP has been recorded.", "redirectUrl": "", "redirectLabel": "Continue" }
+    },
+    "fields": [
+      { "id": "name", "type": "short_text", "label": "What is your full name?", "isRequired": true },
+      {
+        "id": "attending",
+        "type": "single_choice",
+        "label": "Will you attend, {name}?",
+        "isRequired": true,
+        "options": { "choices": [{ "id": "yes", "label": "Yes" }, { "id": "no", "label": "No" }] }
+      },
+      {
+        "id": "dietary",
+        "type": "long_text",
+        "label": "Do you have any dietary restrictions?",
+        "description": "We will plan catering for {name}.",
+        "isRequired": true,
+        "logic": {
+          "action": "show",
+          "conditions": [{ "id": "dietary-when-yes", "sourceFieldId": "attending", "operator": "equals", "value": "Yes" }]
+        }
+      }
+    ]
+  }
+}

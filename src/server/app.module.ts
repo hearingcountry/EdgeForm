@@ -13,6 +13,7 @@ import { LogicModule } from "./modules/logic/logic.module";
 import { AiModule } from "./modules/ai/ai.module";
 import { UploadsModule } from "./modules/uploads/uploads.module";
 import { AutomationModule } from "./modules/automation/automation.module";
+import { PortableModule } from "./modules/portable/portable.module";
 import { HealthModule } from "./modules/health/health.module";
 import { NotFoundException } from "./common/exceptions/http.exception";
 
@@ -57,6 +58,7 @@ export function createAppModule() {
   api.route(AiModule.basePath, AiModule.register());
   api.route(UploadsModule.basePath, UploadsModule.register());
   api.route(AutomationModule.basePath, AutomationModule.register());
+  api.route(PortableModule.basePath, PortableModule.register());
 
   api.notFound(() => {
     throw new NotFoundException("API endpoint not found.");
