@@ -9,8 +9,10 @@ import {
   BarChartIcon,
   Copy01Icon,
   Delete02Icon,
+  Download01Icon,
   Edit02Icon,
   File01Icon,
+  FileImportIcon,
   Globe02Icon,
   Link01Icon,
   MoreVerticalIcon,
@@ -27,8 +29,10 @@ import {
   useFormsList,
   useQuickUpdateFormStatus,
 } from "@/client/features/forms/hooks/useForms";
+import { useExportFormDesign } from "@/client/features/forms/hooks/usePortable";
 import { AppShell } from "@/client/components/app-shell";
 import { CreateFormDialog } from "@/client/features/forms/components/create-form-dialog";
+import { ImportFormDialog } from "@/client/features/forms/components/import-form-dialog";
 import {
   QuickLaunchCard,
   WorkspacePulseCard,
@@ -99,8 +103,10 @@ function DashboardPage() {
   const duplicateForm = useDuplicateForm();
   const deleteForm = useDeleteForm();
   const quickStatus = useQuickUpdateFormStatus();
+  const exportDesign = useExportFormDesign();
 
   const [createOpen, setCreateOpen] = React.useState(false);
+  const [importOpen, setImportOpen] = React.useState(false);
   const [createTemplate, setCreateTemplate] =
     React.useState<StarterTemplate>("blank");
   const [search, setSearch] = React.useState("");
@@ -254,6 +260,14 @@ function DashboardPage() {
     }
   };
 
+  const handleExportDesign = async (form: FormSummary) => {
+    try {
+      await exportDesign.mutateAsync(form);
+    } catch {
+      toast.error("Gagal mengekspor desain");
+    }
+  };
+
   const handleDelete = async () => {
     if (!deleteTarget) return;
     try {
@@ -312,6 +326,10 @@ function DashboardPage() {
           <HugeiconsIcon icon={Copy01Icon} className="size-4" />
           <span>Duplicate</span>
         </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => handleExportDesign(form)}>
+          <HugeiconsIcon icon={Download01Icon} className="size-4" />
+          <span>Ekspor desain</span>
+        </DropdownMenuItem>
         <DropdownMenuItem
           onClick={async () => {
             const nextStatus =
@@ -362,14 +380,25 @@ function DashboardPage() {
         onCreateForm={() => openCreateWithTemplate("blank")}
         onFocusSearch={focusSearch}
         headerActions={
-          <Button
-            size="sm"
-            className="studio-glossy-pill h-8 rounded-xl border-0"
-            onClick={() => openCreateWithTemplate("blank")}
-          >
-            <HugeiconsIcon icon={Add01Icon} className="size-4" />
-            <span>New</span>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 rounded-xl"
+              onClick={() => setImportOpen(true)}
+            >
+              <HugeiconsIcon icon={FileImportIcon} className="size-4" />
+              <span>Impor</span>
+            </Button>
+            <Button
+              size="sm"
+              className="studio-glossy-pill h-8 rounded-xl border-0"
+              onClick={() => openCreateWithTemplate("blank")}
+            >
+              <HugeiconsIcon icon={Add01Icon} className="size-4" />
+              <span>New</span>
+            </Button>
+          </div>
         }
       >
         <div className="space-y-6">
@@ -1098,6 +1127,8 @@ function DashboardPage() {
           onOpenChange={setCreateOpen}
           initialTemplate={createTemplate}
         />
+
+        <ImportFormDialog open={importOpen} onOpenChange={setImportOpen} />
 
         <AlertDialog
           open={Boolean(deleteTarget)}
