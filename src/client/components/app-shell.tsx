@@ -12,16 +12,19 @@ import {
   MoreHorizontalIcon,
   Search01Icon,
   SidebarLeft01Icon,
+  UserRemove01Icon,
 } from "@hugeicons/core-free-icons";
 import type { FormSummary, User } from "@/shared/types";
 import { cn } from "@/client/lib/utils";
 import { useLogout } from "@/client/features/auth/hooks/useAuth";
+import { DeleteAccountDialog } from "@/client/features/auth/components/delete-account-dialog";
 import { BrandLogo } from "./brand-logo";
 import { ThemeToggle } from "./theme-toggle";
 import { Button } from "./ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -76,6 +79,7 @@ export function AppShell({
   const location = useLocation();
   const logout = useLogout();
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [deleteAccountOpen, setDeleteAccountOpen] = React.useState(false);
   const [workspaceOpen, setWorkspaceOpen] = React.useState(true);
   const [formsOpen, setFormsOpen] = React.useState(true);
   const [collapsed, setCollapsed] = React.useState<boolean>(() => {
@@ -119,22 +123,28 @@ export function AppShell({
 
   const renderAccountMenu = () => (
     <DropdownMenuContent align="end" side="top" className="w-56">
-      <DropdownMenuLabel className="font-normal">
-        <div className="truncate text-sm font-medium text-foreground">
-          {user.name}
-        </div>
-        <div className="truncate text-xs text-muted-foreground">
-          {user.email}
-        </div>
-      </DropdownMenuLabel>
-      <DropdownMenuSeparator />
-      <DropdownMenuItem
-        variant="destructive"
-        onClick={() => logout.mutate()}
-      >
-        <HugeiconsIcon icon={Logout01Icon} className="size-4" />
-        <span>Sign out</span>
-      </DropdownMenuItem>
+      <DropdownMenuGroup>
+        <DropdownMenuLabel className="font-normal">
+          <div className="truncate text-sm font-medium text-foreground">
+            {user.name}
+          </div>
+          <div className="truncate text-xs text-muted-foreground">
+            {user.email}
+          </div>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          variant="destructive"
+          onClick={() => logout.mutate()}
+        >
+          <HugeiconsIcon icon={Logout01Icon} className="size-4" />
+          <span>Sign out</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem variant="destructive" onClick={() => setDeleteAccountOpen(true)}>
+          <HugeiconsIcon icon={UserRemove01Icon} className="size-4" />
+          <span>Hapus akun</span>
+        </DropdownMenuItem>
+      </DropdownMenuGroup>
     </DropdownMenuContent>
   );
 
@@ -674,6 +684,7 @@ export function AppShell({
           {children}
         </main>
       </div>
+      <DeleteAccountDialog user={user} open={deleteAccountOpen} onOpenChange={setDeleteAccountOpen} />
     </div>
   );
 }
