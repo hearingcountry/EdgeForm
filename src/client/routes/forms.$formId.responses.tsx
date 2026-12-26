@@ -25,6 +25,7 @@ import { ResponsesTable } from "@/client/features/responses/components/responses
 import { FunnelAnalytics } from "@/client/features/responses/components/funnel-analytics";
 import { AiSummaryCard } from "@/client/features/ai/components/ai-summary-card";
 import { DeliveryLog } from "@/client/features/automation/components/delivery-log";
+import { AbuseReportsPanel } from "@/client/features/reports/components/abuse-reports-panel";
 import { Button } from "@/client/components/ui/button";
 import { Skeleton } from "@/client/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/client/components/ui/tabs";
@@ -172,12 +173,13 @@ function FormResponsesPage() {
 
           <Tabs defaultValue="analytics">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <TabsList>
+              <TabsList className="max-w-full overflow-x-auto">
                 <TabsTrigger value="analytics">Summary Charts</TabsTrigger>
                 <TabsTrigger value="funnel">Funnel</TabsTrigger>
                 <TabsTrigger value="table">
                   All Responses ({listRes?.total ?? form.submissionCount})
                 </TabsTrigger>
+                <TabsTrigger value="reports">Laporan</TabsTrigger>
               </TabsList>
 
               <div className="flex items-center gap-2">
@@ -252,6 +254,10 @@ function FormResponsesPage() {
                   onPageChange={setPage}
                 />
               )}
+            </TabsContent>
+
+            <TabsContent value="reports" className="pt-2">
+              <AbuseReportsPanel formId={form.id} />
             </TabsContent>
           </Tabs>
         </div>
