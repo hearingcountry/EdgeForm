@@ -125,6 +125,8 @@ export async function deliverEmail(input: {
   event: SubmissionCreatedEvent;
   lines: EmailAnswerLine[];
   resendApiKey?: string;
+  /** Delivery id; a retry reuses it so Resend does not send the email twice. */
+  idempotencyKey: string;
 }): Promise<EmailDeliveryResult> {
   const { config, event, lines } = input;
   const { subject, body } = renderEmail(config, event, lines);
@@ -158,6 +160,7 @@ export async function deliverEmail(input: {
         headers: {
           "Content-Type": "application/json",
           "User-Agent": USER_AGENT,
+          "Idempotency-Key": input.idempotencyKey,
         },
         body: JSON.stringify({
           event: "submission.created",
@@ -213,6 +216,7 @@ export async function deliverEmail(input: {
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
+        "Idempotency-Key": input.idempotencyKey,
       },
       body: JSON.stringify({
         from: FROM_ADDRESS,

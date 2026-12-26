@@ -59,6 +59,16 @@ export function createAutomationController(): Hono<AppEnv> {
     return c.json(result);
   });
 
+  router.post("/:formId/deliveries/:deliveryId/retry", async (c) => {
+    const user = c.get("user")!;
+    const result = await getService(c).retryDelivery(
+      user.id,
+      c.req.param("formId"),
+      c.req.param("deliveryId")
+    );
+    return c.json(result);
+  });
+
   router.post("/:formId/webhook/test", async (c) => {
     const user = c.get("user")!;
     const result = await getService(c).testWebhook(

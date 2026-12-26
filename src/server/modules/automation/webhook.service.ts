@@ -115,6 +115,8 @@ export async function postWebhookWithRetry(input: {
   body: string;
   headers: Record<string, string>;
   timeoutMs: number;
+  /** Stable per delivery so receivers that dedupe ignore a repeated send. */
+  idempotencyKey: string;
 }): Promise<WebhookAttemptResult> {
   let attempts = 0;
   let lastStatus: number | null = null;
@@ -125,7 +127,7 @@ export async function postWebhookWithRetry(input: {
     try {
       const response = await fetch(input.url, {
         method: "POST",
-        headers: input.headers,
+        headers: { ...input.headers, "Idempotency-Key": input.idempotencyKey },
         body: input.body,
         signal: AbortSignal.timeout(input.timeoutMs),
       });
