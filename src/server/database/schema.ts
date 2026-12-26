@@ -248,6 +248,38 @@ export const automationDeliveries = sqliteTable(
   ]
 );
 
+/**
+ * Abuse reports filed through the public form page. `reporter_ip_hash` is the
+ * same salted hash used for submissions and drives the per-IP rate limit.
+ */
+export const abuseReports = sqliteTable(
+  "abuse_reports",
+  {
+    id: text("id").primaryKey(),
+    formId: text("form_id")
+      .notNull()
+      .references(() => forms.id, { onDelete: "cascade" }),
+    reporterIpHash: text("reporter_ip_hash"),
+    reason: text("reason", {
+      enum: ["spam", "scam", "harassment", "illegal", "other"],
+    }).notNull(),
+    details: text("details").notNull().default(""),
+    status: text("status", { enum: ["open", "reviewed", "dismissed"] })
+      .notNull()
+      .default("open"),
+    createdAt: integer("created_at").notNull(),
+    reviewedAt: integer("reviewed_at"),
+  },
+  (table) => [
+    index("idx_abuse_reports_form_created").on(table.formId, table.createdAt),
+    index("idx_abuse_reports_form_ip_created").on(
+      table.formId,
+      table.reporterIpHash,
+      table.createdAt
+    ),
+  ]
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type SessionRow = typeof sessions.$inferSelect;
 export type FormRow = typeof forms.$inferSelect;
@@ -256,3 +288,4 @@ export type SubmissionRow = typeof submissions.$inferSelect;
 export type FunnelEventRow = typeof funnelEvents.$inferSelect;
 export type FileUploadRow = typeof fileUploads.$inferSelect;
 export type AutomationDeliveryRow = typeof automationDeliveries.$inferSelect;
+export type AbuseReportRow = typeof abuseReports.$inferSelect;

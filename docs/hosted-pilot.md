@@ -19,6 +19,10 @@ An hourly Worker job sweeps up to 20 unclaimed uploads older than 24 hours, incl
 
 Give participants an operator contact before inviting them. Record reports using form ID and time, without copying answer contents. For abuse, pause invitations, close the reported form through the authorized owner or operator process and restrict traffic as needed. Revoking creator access alone does not unpublish an existing form.
 
+## Abuse reports
+
+Respondents send `POST /api/f/:slug/report` with `reason` (`spam`, `scam`, `harassment`, `illegal` or `other`) and optional `details` (up to 1,000 characters). Each IP may file 5 reports per form per hour. Above that limit, and for an unknown slug, the endpoint still returns 202 and stores nothing, so the reporter cannot tell. The IP is kept only as the salted hash used for submissions. Owners and admins list reports with `GET /api/forms/:id/reports` (newest first, without the hash) and set `status` to `open`, `reviewed` or `dismissed` with `PATCH /api/forms/:id/reports/:reportId`. Reports are removed with their form. There is no interface, no notification and no retention rule yet. Known gap: the limit counts before it inserts, so a burst of simultaneous requests can exceed 5.
+
 ## Account deletion
 
 `DELETE /api/auth/users/:id` with the body `{"confirm":"DELETE"}` deletes one account. The account owner (their own id) or an administrator may call it; anyone else receives 403. It removes the user, its sessions, every form it owns, and those forms' fields, responses, uploads, funnel and delivery rows, then deletes the R2 objects of those uploads. Other owners' data is not touched. The endpoint has no interface yet. Confirm ownership and export first, and record any retention obligation for backups or third-party deliveries.
@@ -27,4 +31,4 @@ Known gaps: R2 deletion runs after the D1 rows are gone. A failed R2 delete is l
 
 ## Recovery and monitoring
 
-Built: `/api/health` readiness, the hourly upload sweep (a failed run surfaces as a Worker job error), and the R2 cleanup log event above. Not built: storage usage metrics, alerts for failed jobs or old pending deletions, automated account removal in the interface, public registration, hard billing limits, and abuse-report intake. Abuse-report intake needs a reports table, so it requires an owner-approved migration. Restoring data relies on the platform's D1 and R2 recovery; this repository has no tested restore procedure.
+Built: `/api/health` readiness, the hourly upload sweep (a failed run surfaces as a Worker job error), and the R2 cleanup log event above. Not built: storage usage metrics, alerts for failed jobs or old pending deletions, automated account removal in the interface, public registration, hard billing limits, and an interface for abuse reports. Restoring data relies on the platform's D1 and R2 recovery; this repository has no tested restore procedure.
