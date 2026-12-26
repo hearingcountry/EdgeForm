@@ -196,7 +196,7 @@ export class PlayerService {
     const now = Date.now();
     if (
       formRow.status === "closed" ||
-      (formRow.closesAt !== null && now >= formRow.closesAt) || await this.atCapacity(formRow.id)
+      (formRow.closesAt !== null && now >= formRow.closesAt)
     ) {
       throw new ForbiddenException("This form is closed to new responses.");
     }
@@ -223,6 +223,21 @@ export class PlayerService {
       dedupeKey = `email:${respondentEmail}`;
     } else if (settings.publicLimitMode === "ip_hash") {
       dedupeKey = `ip:${ipHash}`;
+    }
+
+    // Report a duplicate before the capacity check, so a retry on a full form
+    // gets ALREADY_SUBMITTED (client refreshes) instead of "closed".
+    if (dedupeKey && (await this.submissionsRepo.findByDedupeKey(formRow.id, dedupeKey))) {
+      throw new ConflictException(
+        requireGoogleLogin
+          ? "You have already submitted a response with this Google account."
+          : "A response has already been submitted from this network.",
+        "ALREADY_SUBMITTED"
+      );
+    }
+    // Fast path only: the insert below enforces the limit atomically.
+    if (await this.atCapacity(formRow.id)) {
+      throw new ForbiddenException("This form is closed to new responses.");
     }
 
     const fieldRows = await this.formsRepo.getActiveFields(formRow.id);
@@ -261,8 +276,12 @@ export class PlayerService {
         ipHash,
         answersJson: JSON.stringify(validation.normalized),
         submittedAt: now,
-      }, uploads);
+      }, uploads, this.responseLimit);
     } catch (error) {
+      if (String(error).includes("NOT NULL constraint failed: submissions.submitted_at") ||
+          String((error as Error)?.cause).includes("NOT NULL constraint failed: submissions.submitted_at")) {
+        throw new ForbiddenException("This form is closed to new responses.");
+      }
       if (String(error).includes("NOT NULL constraint failed: submissions.answers_json") ||
           String((error as Error)?.cause).includes("NOT NULL constraint failed: submissions.answers_json")) {
         throw new BadRequestException("A file is invalid, already submitted or expired. Please upload it again.");

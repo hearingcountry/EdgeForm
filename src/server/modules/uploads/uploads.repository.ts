@@ -43,6 +43,10 @@ export class UploadsRepository {
     return rows[0] ?? null;
   }
 
+  /**
+   * With limits, a full form makes created_at NULL, so the insert fails and nothing is stored.
+   * The check and the insert are one statement, so concurrent uploads cannot overshoot.
+   */
   async create(input: {
     id: string;
     formId: string;
@@ -52,17 +56,12 @@ export class UploadsRepository {
     sizeBytes: number;
     storageKey: string;
     createdAt: number;
-  }): Promise<FileUploadRow> {
-    const rows = await this.db.insert(fileUploads).values(input).returning();
+  }, limits?: { maxBytes: number; maxResponses: number }): Promise<FileUploadRow> {
+    const createdAt = limits === undefined
+      ? input.createdAt
+      : sql<number>`case when (select coalesce(sum(${fileUploads.sizeBytes}), 0) from ${fileUploads} where ${fileUploads.formId} = ${input.formId}) + ${input.sizeBytes} <= ${limits.maxBytes} and (select count(*) from ${submissions} where ${submissions.formId} = ${input.formId}) < ${limits.maxResponses} then ${input.createdAt} else null end`;
+    const rows = await this.db.insert(fileUploads).values({ ...input, createdAt }).returning();
     return rows[0]!;
-  }
-
-  async usage(formId: string) {
-    const [row] = await this.db.select({
-      bytes: sql<number>`coalesce(sum(${fileUploads.sizeBytes}), 0)`,
-      count: sql<number>`(select count(*) from ${submissions} where ${submissions.formId} = ${formId})`,
-    }).from(fileUploads).where(eq(fileUploads.formId, formId));
-    return row!;
   }
 
   async findById(id: string): Promise<FileUploadRow | null> {

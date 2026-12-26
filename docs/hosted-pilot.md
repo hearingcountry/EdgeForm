@@ -11,7 +11,7 @@ Use a separate Worker and D1 database. Keep this pilot invitation-only. The appl
 
 ## Limits and retention
 
-The pilot checks 25 forms per owner, 1,000 responses per form and 25 MiB of uploaded files per form. The form limit is hard: creation and duplication check it in the same D1 batch as the insert, so concurrent requests cannot exceed it. The response and file limits are soft preflight checks, and concurrent requests may overshoot them. Deleting old data frees capacity. Self-host installations retain their normal provider limits.
+The pilot checks 25 forms per owner, 1,000 responses per form and 25 MiB of uploaded files per form. All three limits are hard. Each check runs in the same D1 statement or batch as its insert, so concurrent requests cannot exceed them. A full form rejects a new response with 403 and a new upload with 413 `HOSTED_LIMIT`. Creation and duplication return 409 `FORM_LIMIT`. Deleting old data frees capacity. Self-host installations retain their normal provider limits.
 
 An hourly Worker job sweeps up to 20 unclaimed uploads older than 24 hours, including old records from existing installations. Review unlinked files before deploying this version. Deleting a response also marks its attachments inaccessible immediately and schedules cleanup. Keep R2 connected until pending deletions have completed. Monitor storage usage, failed jobs and the age of the oldest pending deletion. Check D1 and R2 separately when restoring a backup.
 

@@ -208,12 +208,6 @@ export class UploadsService {
     }
 
     const id = crypto.randomUUID();
-    if (this.hosted) {
-      const usage = await this.repo.usage(form.id);
-      if (usage.bytes + bytes.byteLength > PILOT.fileBytesPerForm || usage.count >= PILOT.responsesPerForm) {
-        throw new HttpException(413, "HOSTED_LIMIT", "This form has reached its hosted upload limit.");
-      }
-    }
     const storageKey = this.bucket
       ? `${UPLOAD_OBJECT_PREFIX}${form.id}/${id}`
       : `b64:${input.contentType}:${toBase64(bytes)}`;
@@ -231,11 +225,16 @@ export class UploadsService {
         sizeBytes: bytes.byteLength,
         storageKey,
         createdAt: Date.now(),
-      });
+      }, this.hosted ? { maxBytes: PILOT.fileBytesPerForm, maxResponses: PILOT.responsesPerForm } : undefined);
     } catch (error) {
       await this.bucket?.delete(storageKey).catch(() => {
         logError("upload_object_cleanup_failed", { storageKey });
       });
+      // Only the hosted limit check writes a NULL created_at.
+      if (String(error).includes("NOT NULL constraint failed: file_uploads.created_at") ||
+          String((error as Error)?.cause).includes("NOT NULL constraint failed: file_uploads.created_at")) {
+        throw new HttpException(413, "HOSTED_LIMIT", "This form has reached its hosted upload limit.");
+      }
       throw error;
     }
 

@@ -81,10 +81,14 @@ export class SubmissionsRepository {
     ipHash: string | null;
     answersJson: string;
     submittedAt: number;
-  }, uploads: Record<string, string>): Promise<void> {
+  }, uploads: Record<string, string>, maxResponses?: number): Promise<void> {
     const ids = Object.values(uploads);
+    // A full form makes submitted_at NULL, so the insert (and any upload claim in its batch) rolls back.
+    const submittedAt = maxResponses === undefined
+      ? input.submittedAt
+      : sql<number>`case when (select count(*) from ${submissions} where ${submissions.formId} = ${input.formId}) < ${maxResponses} then ${input.submittedAt} else null end`;
     if (!ids.length) {
-      await this.db.insert(submissions).values(input);
+      await this.db.insert(submissions).values({ ...input, submittedAt });
       return;
     }
 
@@ -102,6 +106,7 @@ export class SubmissionsRepository {
     await this.db.batch([
       this.db.insert(submissions).values({
         ...input,
+        submittedAt,
         answersJson: sql`case when (${count}) = ${ids.length} then ${input.answersJson} else null end`,
       }),
       this.db.update(fileUploads).set({ submissionId: input.id }).where(matches),
