@@ -108,6 +108,7 @@ export const api = {
   },
 
   forms: {
+    searchResponses: (search: string) => request<{ matches: Array<{ id: string; formId: string; title: string; respondentName: string | null; respondentEmail: string | null; submittedAt: number }> }>(`/api/forms/search-responses?q=${encodeURIComponent(search)}`),
     list: () =>
       request<{
         forms: FormSummary[];
@@ -117,7 +118,10 @@ export const api = {
           draftForms: number;
           totalSubmissions: number;
         };
-      }>("/api/forms"),
+        dailySubmissions: Array<{ date: string; count: number }>;
+        recentSubmissions: Array<{ id: string; formId: string; title: string; submittedAt: number }>;
+        failedDeliveries: Array<{ formId: string; title: string; count: number }>;
+        }>("/api/forms"),
     get: (id: string) => request<{ form: FormDetail }>(`/api/forms/${id}`),
     create: (input: CreateFormInput) =>
       request<{ form: FormDetail }>("/api/forms", {
@@ -145,14 +149,16 @@ export const api = {
   },
 
   submissions: {
-    list: (formId: string, page = 1, limit = 25) =>
+    updateStatus: (formId: string, submissionId: string, status: { isRead?: boolean; isStarred?: boolean; isDone?: boolean }) =>
+      request<{ ok: boolean }>(`/api/forms/${formId}/submissions/${submissionId}/status`, { method: "PATCH", body: JSON.stringify(status) }),
+    list: (formId: string, page = 1, limit = 25, search = "", days = 0) =>
       request<{
         submissions: SubmissionRecord[];
         total: number;
         page: number;
         limit: number;
         totalPages: number;
-      }>(`/api/forms/${formId}/submissions?page=${page}&limit=${limit}`),
+      }>(`/api/forms/${formId}/submissions?page=${page}&limit=${limit}&search=${encodeURIComponent(search)}&days=${days}`),
     analytics: (formId: string) =>
       request<{
         totalSubmissions: number;

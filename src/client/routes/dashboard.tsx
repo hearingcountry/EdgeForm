@@ -28,6 +28,7 @@ import {
   useDuplicateForm,
   useFormsList,
   useQuickUpdateFormStatus,
+  useSearchResponses,
 } from "@/client/features/forms/hooks/useForms";
 import { useExportFormDesign } from "@/client/features/forms/hooks/usePortable";
 import { AppShell } from "@/client/components/app-shell";
@@ -110,6 +111,13 @@ function DashboardPage() {
   const [createTemplate, setCreateTemplate] =
     React.useState<StarterTemplate>("blank");
   const [search, setSearch] = React.useState("");
+  const [responseSearch, setResponseSearch] = React.useState("");
+  const [debouncedResponseSearch, setDebouncedResponseSearch] = React.useState("");
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedResponseSearch(responseSearch.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [responseSearch]);
+  const responseMatches = useSearchResponses(debouncedResponseSearch, isAdmin);
   const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("all");
   const [viewMode, setViewMode] = React.useState<ViewMode>("cards");
   const [deleteTarget, setDeleteTarget] = React.useState<FormSummary | null>(
@@ -143,18 +151,14 @@ function DashboardPage() {
 
   const allForms = formsData?.forms ?? [];
 
-  // Build 6 mini capsule bar values from actual forms (or balanced subtle bars if empty).
+  // Show response counts for up to six forms.
   // This hook must stay above every early return below, otherwise React sees a
   // different hook order between the loading and the loaded render.
   const miniBarHeights = React.useMemo(() => {
-    if (allForms.length === 0) return [28, 42, 34, 58, 46, 36];
+    if (allForms.length === 0) return [];
     const recent = allForms.slice(0, 6);
     const maxVal = Math.max(1, ...recent.map((f) => f.submissionCount));
-    const mapped = recent.map((f) =>
-      Math.max(18, Math.round((f.submissionCount / maxVal) * 100))
-    );
-    while (mapped.length < 6) mapped.push(18);
-    return mapped;
+    return recent.map((f) => Math.round((f.submissionCount / maxVal) * 100));
   }, [allForms]);
 
   if (authLoading) {
@@ -1116,7 +1120,51 @@ function DashboardPage() {
 
             {/* Right 4 Cols: Stacked Workspace Pulse & Quick Launch Rail */}
             <div className="flex flex-col gap-6 lg:col-span-4">
-              <WorkspacePulseCard forms={allForms} />
+              <WorkspacePulseCard forms={allForms} dailySubmissions={formsData?.dailySubmissions ?? []} />
+              <div className="studio-frame p-4">
+                <label htmlFor="search-responses" className="text-sm font-semibold">Search responses across forms</label>
+                <Input id="search-responses" className="mt-2" type="search" maxLength={200} value={responseSearch} onChange={(event) => setResponseSearch(event.target.value)} placeholder="Name, email, or answer" />
+                {responseSearch.trim().length > 0 && responseSearch.trim().length < 2 && <p className="mt-2 text-xs text-muted-foreground">Enter at least 2 characters.</p>}
+                {responseSearch.trim().length >= 2 && responseMatches.isFetching && <p className="mt-2 text-xs text-muted-foreground" role="status">Searching…</p>}
+                {responseSearch.trim().length >= 2 && responseMatches.isError && <p className="mt-2 text-xs text-destructive" role="alert">Search failed. Try again.</p>}
+                {responseSearch.trim() === debouncedResponseSearch && responseSearch.trim().length >= 2 && !responseMatches.isFetching && responseMatches.data && (
+                  <div className="mt-2"><p className="text-xs text-muted-foreground">{responseMatches.data.matches.length === 25 ? "Showing up to 25 results" : `${responseMatches.data.matches.length} results`}</p>
+                    <ul className="mt-1 space-y-1">{responseMatches.data.matches.map((match) => <li key={match.id}><Link to="/forms/$formId/responses" hash={`responses/${encodeURIComponent(debouncedResponseSearch)}`} params={{ formId: match.formId }} className="block rounded-md p-2 text-sm hover:bg-muted focus-visible:outline focus-visible:outline-2"><span className="block truncate font-medium">{match.title}</span><span className="text-xs text-muted-foreground">{match.respondentName || match.respondentEmail || "Anonymous"} · {formatRelativeDate(match.submittedAt)}</span></Link></li>)}</ul>
+                  </div>
+                )}
+              </div>
+              {auth.user.role === "admin" && (formsData?.failedDeliveries ?? []).length > 0 && (
+                <div className="studio-frame p-4">
+                  <h2 className="text-sm font-semibold">Delivery failures</h2>
+                  <p className="mt-1 text-xs text-muted-foreground">Responses were saved, but an integration could not deliver them. Open the form and select Funnel to review delivery logs.</p>
+                  <ul className="mt-2 space-y-2">
+                    {formsData?.failedDeliveries.map((item) => (
+                      <li key={item.formId}>
+                        <Link to="/forms/$formId/responses" hash="funnel" params={{ formId: item.formId }} className="block rounded-md p-2 text-sm hover:bg-muted focus-visible:outline focus-visible:outline-2">
+                          {item.title} · {item.count} failed
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <div className="studio-frame p-4">
+                <h2 className="text-sm font-semibold">Recent responses</h2>
+                {(formsData?.recentSubmissions ?? []).length === 0 ? (
+                  <p className="mt-2 text-xs text-muted-foreground">Responses will appear here when someone submits a form.</p>
+                ) : (
+                  <ul className="mt-2 space-y-2">
+                    {formsData?.recentSubmissions.map((response) => (
+                      <li key={response.id}>
+                        <Link to="/forms/$formId/responses" hash="responses" params={{ formId: response.formId }} className="block rounded-md p-2 text-sm hover:bg-muted focus-visible:outline focus-visible:outline-2">
+                          <span className="block truncate font-medium">{response.title}</span>
+                          <span className="text-xs text-muted-foreground">{formatRelativeDate(response.submittedAt)}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
               <QuickLaunchCard onQuickCreate={openCreateWithTemplate} />
             </div>
           </div>

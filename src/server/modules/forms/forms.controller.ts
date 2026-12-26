@@ -33,6 +33,11 @@ export function createFormsController(): Hono<AppEnv> {
     return c.json({ form }, 201);
   });
 
+  router.get("/search-responses", async (c) => {
+    const matches = await new FormsRepository(c.get("db")).searchResponses(c.get("user")!.id, c.req.query("q") ?? "");
+    return c.json({ matches });
+  });
+
   router.get("/:id", async (c) => {
     const user = c.get("user")!;
     const form = await getService(c).getOwnerFormDetail(

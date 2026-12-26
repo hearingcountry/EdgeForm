@@ -9,11 +9,14 @@ import { api } from "@/client/lib/api";
 export const submissionsListQueryOptions = (
   formId: string,
   page: number,
-  limit = 25
+  limit = 25,
+  search = "",
+  days = 0
 ) =>
   queryOptions({
-    queryKey: ["submissions", formId, "list", page, limit] as const,
-    queryFn: () => api.submissions.list(formId, page, limit),
+    queryKey: ["submissions", formId, "list", page, limit, search, days] as const,
+    queryFn: () => api.submissions.list(formId, page, limit, search, days),
+    placeholderData: (previous) => previous,
     enabled: Boolean(formId),
   });
 
@@ -24,8 +27,8 @@ export const submissionsAnalyticsQueryOptions = (formId: string) =>
     enabled: Boolean(formId),
   });
 
-export function useSubmissionsList(formId: string, page: number) {
-  return useQuery(submissionsListQueryOptions(formId, page));
+export function useSubmissionsList(formId: string, page: number, search = "", days = 0) {
+  return useQuery(submissionsListQueryOptions(formId, page, 25, search, days));
 }
 
 export function useSubmissionsAnalytics(formId: string) {
@@ -44,5 +47,13 @@ export function useDeleteSubmission(formId: string) {
         queryClient.invalidateQueries({ queryKey: ["forms", "list"] }),
       ]);
     },
+  });
+}
+
+export function useUpdateSubmissionStatus(formId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: { isRead?: boolean; isStarred?: boolean; isDone?: boolean } }) => api.submissions.updateStatus(formId, id, status),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["submissions", formId, "list"] }),
   });
 }

@@ -119,6 +119,9 @@ export class FormsService {
 
   async listOwnerForms(ownerId: string): Promise<{
     forms: FormSummary[];
+    dailySubmissions: Array<{ date: string; count: number }>;
+    recentSubmissions: Array<{ id: string; formId: string; title: string; submittedAt: number }>;
+    failedDeliveries: Array<{ formId: string; title: string; count: number }>;
     stats: {
       totalForms: number;
       publishedForms: number;
@@ -126,7 +129,19 @@ export class FormsService {
       totalSubmissions: number;
     };
   }> {
-    const rows = await this.formsRepo.listByOwner(ownerId);
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    const [rows, daily, recentSubmissions, failedDeliveries] = await Promise.all([
+      this.formsRepo.listByOwner(ownerId),
+      this.formsRepo.dailySubmissions(ownerId, today.getTime() - 29 * 86_400_000),
+      this.formsRepo.recentSubmissions(ownerId),
+      this.formsRepo.failedDeliveries(ownerId),
+    ]);
+    const counts = new Map(daily.map((row) => [row.day, Number(row.count)]));
+    const dailySubmissions = Array.from({ length: 30 }, (_, index) => {
+      const date = new Date(today.getTime() - (29 - index) * 86_400_000).toISOString().slice(0, 10);
+      return { date, count: counts.get(date) ?? 0 };
+    });
     const items: FormSummary[] = rows.map((row) => ({
       id: row.id,
       slug: row.slug,
@@ -158,7 +173,7 @@ export class FormsService {
       }
     );
 
-    return { forms: items, stats };
+    return { forms: items, stats, dailySubmissions, recentSubmissions, failedDeliveries };
   }
 
   async getOwnerFormDetail(ownerId: string, formId: string): Promise<FormDetail> {

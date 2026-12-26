@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, inArray, like, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, like, sql } from "drizzle-orm";
 import type { Database, FieldRow, FormRow } from "../../database";
-import { fields, fileUploads, forms, submissions } from "../../database";
+import { automationDeliveries, fields, fileUploads, forms, submissions } from "../../database";
 import { UPLOAD_OBJECT_PREFIX } from "../uploads/uploads.repository";
 import type { FormField, FormSettings, FormTheme } from "@/shared/schemas/form.schema";
 
@@ -11,6 +11,45 @@ export interface FormCounts {
 
 export class FormsRepository {
   constructor(private readonly db: Database) {}
+
+  async searchResponses(ownerId: string, input: string) {
+    const term = input.trim().slice(0, 200).toLowerCase();
+    if (term.length < 2) return [];
+    return this.db.select({
+      id: submissions.id,
+      formId: forms.id,
+      title: forms.title,
+      respondentName: submissions.respondentName,
+      respondentEmail: submissions.respondentEmail,
+      submittedAt: submissions.submittedAt,
+    }).from(submissions).innerJoin(forms, eq(submissions.formId, forms.id))
+      .where(and(eq(forms.ownerId, ownerId), sql`(instr(lower(coalesce(${submissions.respondentEmail}, '')), ${term}) > 0 or instr(lower(coalesce(${submissions.respondentName}, '')), ${term}) > 0 or exists (select 1 from json_each(case when json_valid(${submissions.answersJson}) then ${submissions.answersJson} else '{}' end) answer where instr(lower(coalesce(json_extract(answer.value, '$.value'), '')), ${term}) > 0))`))
+      .orderBy(desc(submissions.submittedAt), desc(submissions.id)).limit(25);
+  }
+
+  async failedDeliveries(ownerId: string) {
+    return this.db.select({ formId: forms.id, title: forms.title, count: sql<number>`count(*)` })
+      .from(automationDeliveries).innerJoin(forms, eq(automationDeliveries.formId, forms.id))
+      .where(and(eq(forms.ownerId, ownerId), eq(automationDeliveries.status, "failed"), isNotNull(automationDeliveries.submissionId), sql`${automationDeliveries.event} != 'webhook.test'`))
+      .groupBy(forms.id, forms.title).limit(10);
+  }
+
+  async recentSubmissions(ownerId: string) {
+    return this.db.select({ id: submissions.id, formId: forms.id, title: forms.title, submittedAt: submissions.submittedAt })
+      .from(submissions).innerJoin(forms, eq(submissions.formId, forms.id))
+      .where(eq(forms.ownerId, ownerId))
+      .orderBy(desc(submissions.submittedAt), desc(submissions.id)).limit(5);
+  }
+
+  async dailySubmissions(ownerId: string, since: number) {
+    return this.db.select({
+      day: sql<string>`date(${submissions.submittedAt} / 1000, 'unixepoch')`,
+      count: sql<number>`count(*)`,
+    }).from(submissions)
+      .innerJoin(forms, eq(submissions.formId, forms.id))
+      .where(and(eq(forms.ownerId, ownerId), sql`${submissions.submittedAt} >= ${since}`))
+      .groupBy(sql`date(${submissions.submittedAt} / 1000, 'unixepoch')`);
+  }
 
   async countByOwner(ownerId: string) {
     const [row] = await this.db.select({ n: sql<number>`count(*)` }).from(forms).where(eq(forms.ownerId, ownerId));

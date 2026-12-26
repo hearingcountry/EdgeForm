@@ -9,7 +9,7 @@ import {
 import { toast } from "sonner";
 import type { FormField, SubmissionRecord } from "@/shared/types";
 import { formatDateTime } from "@/client/lib/utils";
-import { useDeleteSubmission } from "../hooks/useResponses";
+import { useDeleteSubmission, useUpdateSubmissionStatus } from "../hooks/useResponses";
 import { Card } from "@/client/components/ui/card";
 import { Input } from "@/client/components/ui/input";
 import { Button } from "@/client/components/ui/button";
@@ -47,6 +47,11 @@ interface ResponsesTableProps {
   totalPages: number;
   total: number;
   onPageChange: (page: number) => void;
+  search: string;
+  onSearchChange: (search: string) => void;
+  loading: boolean;
+  days: number;
+  onDaysChange: (days: number) => void;
 }
 
 function formatAnswerPreview(val: unknown): string {
@@ -63,26 +68,24 @@ export function ResponsesTable({
   totalPages,
   total,
   onPageChange,
+  search,
+  onSearchChange,
+  loading,
+  days,
+  onDaysChange,
 }: ResponsesTableProps) {
-  const [search, setSearch] = React.useState("");
   const [selected, setSelected] = React.useState<SubmissionRecord | null>(null);
   const [deleteTarget, setDeleteTarget] =
     React.useState<SubmissionRecord | null>(null);
   const deleteSubmission = useDeleteSubmission(formId);
+  const updateStatus = useUpdateSubmissionStatus(formId);
+  const changeStatus = (id: string, status: { isRead?: boolean; isStarred?: boolean; isDone?: boolean }) => {
+    updateStatus.mutate({ id, status }, { onError: () => toast.error("Could not update response status") });
+  };
 
   const previewFields = fields.slice(0, 3);
 
-  const filtered = React.useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return submissions;
-    return submissions.filter((sub) => {
-      if (sub.respondentEmail?.toLowerCase().includes(q)) return true;
-      if (sub.respondentName?.toLowerCase().includes(q)) return true;
-      return Object.values(sub.answers).some((entry) =>
-        formatAnswerPreview(entry.value).toLowerCase().includes(q)
-      );
-    });
-  }, [search, submissions]);
+  const filtered = submissions;
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
@@ -107,13 +110,19 @@ export function ResponsesTable({
           <Input
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filter responses on this page..."
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="Search all responses..."
+            aria-label="Search all responses"
             className="pl-9"
           />
         </div>
+        <select aria-label="Response date range" value={days} onChange={(event) => onDaysChange(Number(event.target.value))} className="rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground">
+          <option value={0}>All time</option>
+          <option value={7}>Last 7 days</option>
+          <option value={30}>Last 30 days</option>
+        </select>
         <p className="text-xs text-muted-foreground tabular-nums">
-          Showing {filtered.length} of {submissions.length} on this page · {total} total responses
+          {loading ? "Updating results…" : `Showing ${filtered.length} on this page · ${total} matching responses`}
         </p>
       </div>
 
@@ -121,10 +130,10 @@ export function ResponsesTable({
         {filtered.length === 0 ? (
           <div className="py-14 text-center">
             <p className="text-sm font-medium text-foreground">
-              {total === 0 ? "No responses yet" : "No matching responses"}
+              {search || days ? "No matching responses" : "No responses yet"}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              {total === 0
+              {!search && !days
                 ? "Once respondents submit your form, every entry will appear here."
                 : "Try clearing your search filter."}
             </p>
@@ -182,6 +191,9 @@ export function ResponsesTable({
                     onClick={(e) => e.stopPropagation()}
                   >
                     <div className="inline-flex items-center gap-1">
+                      <Button variant="ghost" size="sm" disabled={updateStatus.isPending} aria-pressed={!!sub.isRead} onClick={() => changeStatus(sub.id, { isRead: !sub.isRead })}>{sub.isRead ? "Read" : "Unread"}</Button>
+                      <Button variant="ghost" size="sm" disabled={updateStatus.isPending} aria-pressed={!!sub.isStarred} onClick={() => changeStatus(sub.id, { isStarred: !sub.isStarred })}>{sub.isStarred ? "Starred" : "Star"}</Button>
+                      <Button variant="ghost" size="sm" disabled={updateStatus.isPending} aria-pressed={!!sub.isDone} onClick={() => changeStatus(sub.id, { isDone: !sub.isDone })}>{sub.isDone ? "Done" : "Mark done"}</Button>
                       <Button
                         variant="ghost"
                         size="icon-xs"

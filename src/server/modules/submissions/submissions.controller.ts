@@ -7,6 +7,7 @@ import { FormsRepository } from "../forms/forms.repository";
 import { FormsService } from "../forms/forms.service";
 import { SubmissionsRepository } from "./submissions.repository";
 import { SubmissionsService } from "./submissions.service";
+import { submissionStatusSchema } from "@/shared/schemas/submission.schema";
 
 export function createSubmissionsController(): Hono<AppEnv> {
   const router = new Hono<AppEnv>();
@@ -29,6 +30,8 @@ export function createSubmissionsController(): Hono<AppEnv> {
     const result = await getService(c).listFormSubmissions(user.id, formId, {
       page,
       limit,
+      search: c.req.query("search"),
+      days: [7, 30].includes(Number(c.req.query("days"))) ? Number(c.req.query("days")) : undefined,
     });
     return c.json(result);
   });
@@ -72,6 +75,14 @@ export function createSubmissionsController(): Hono<AppEnv> {
         "Cache-Control": "no-store",
       },
     });
+  });
+
+  router.patch("/:submissionId/status", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const parsed = submissionStatusSchema.safeParse(body);
+    if (!parsed.success) return c.json({ error: "Invalid status" }, 400);
+    await getService(c).updateStatus(c.get("user")!.id, c.req.param("id")!, c.req.param("submissionId")!, parsed.data);
+    return c.json({ ok: true });
   });
 
   router.delete("/:submissionId", async (c) => {

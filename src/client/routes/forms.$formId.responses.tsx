@@ -37,14 +37,22 @@ export const Route = createFileRoute("/forms/$formId/responses")({
 function FormResponsesPage() {
   const { formId } = Route.useParams();
   const [page, setPage] = React.useState(1);
+  const [search, setSearch] = React.useState(() => {
+    const hash = window.location.hash;
+    if (!hash.startsWith("#responses/")) return "";
+    try { return decodeURIComponent(hash.slice("#responses/".length)); } catch { return ""; }
+  });
+  const [days, setDays] = React.useState(0);
 
   const { data: auth } = useAuth();
   const isAdmin = auth?.user?.role === "admin" || auth?.user?.role === "creator";
   const { data: formsList } = useFormsList(isAdmin);
   const { data: formRes, isLoading: formLoading } = useFormDetail(formId);
-  const { data: listRes, isLoading: listLoading } = useSubmissionsList(
+  const { data: listRes, isLoading: listLoading, isFetching: listFetching } = useSubmissionsList(
     formId,
-    page
+    page,
+    search,
+    days
   );
   const { data: analyticsRes, isLoading: analyticsLoading } =
     useSubmissionsAnalytics(formId);
@@ -171,7 +179,7 @@ function FormResponsesPage() {
             </div>
           </div>
 
-          <Tabs defaultValue="analytics">
+          <Tabs defaultValue={window.location.hash.startsWith("#responses") ? "table" : window.location.hash === "#funnel" ? "funnel" : "analytics"}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <TabsList className="max-w-full overflow-x-auto">
                 <TabsTrigger value="analytics">Summary Charts</TabsTrigger>
@@ -252,6 +260,11 @@ function FormResponsesPage() {
                   totalPages={listRes?.totalPages ?? 1}
                   total={listRes?.total ?? 0}
                   onPageChange={setPage}
+                  search={search}
+                  onSearchChange={(value) => { setPage(1); setSearch(value); }}
+                  loading={listFetching}
+                  days={days}
+                  onDaysChange={(value) => { setPage(1); setDays(value); }}
                 />
               )}
             </TabsContent>

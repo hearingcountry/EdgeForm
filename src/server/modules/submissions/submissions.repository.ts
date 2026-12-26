@@ -8,15 +8,27 @@ const EXPORT_PAGE_SIZE = 500;
 export class SubmissionsRepository {
   constructor(private readonly db: Database) {}
 
+  async updateStatus(formId: string, id: string, status: { isRead?: boolean; isStarred?: boolean; isDone?: boolean }) {
+    const patch = {
+      ...(status.isRead === undefined ? {} : { isRead: status.isRead ? 1 : 0 }),
+      ...(status.isStarred === undefined ? {} : { isStarred: status.isStarred ? 1 : 0 }),
+      ...(status.isDone === undefined ? {} : { isDone: status.isDone ? 1 : 0 }),
+    };
+    const rows = await this.db.update(submissions).set(patch).where(and(eq(submissions.formId, formId), eq(submissions.id, id))).returning({ id: submissions.id });
+    return rows.length > 0;
+  }
+
   async listPaginated(
     formId: string,
-    options: { limit: number; offset: number }
+    options: { limit: number; offset: number; search?: string; since?: number }
   ): Promise<{ rows: SubmissionRow[]; total: number }> {
+    const term = options.search?.trim().slice(0, 200).toLowerCase();
+    const condition = and(eq(submissions.formId, formId), options.since === undefined ? undefined : sql`${submissions.submittedAt} >= ${options.since}`, term ? sql`(instr(lower(coalesce(${submissions.respondentEmail}, '')), ${term}) > 0 or instr(lower(coalesce(${submissions.respondentName}, '')), ${term}) > 0 or exists (select 1 from json_each(case when json_valid(${submissions.answersJson}) then ${submissions.answersJson} else '{}' end) answer where instr(lower(coalesce(json_extract(answer.value, '$.value'), '')), ${term}) > 0))` : undefined);
     const [rows, countRows] = await Promise.all([
       this.db
         .select()
         .from(submissions)
-        .where(eq(submissions.formId, formId))
+        .where(condition)
         // id breaks ties between equal timestamps so pages never repeat or skip a row.
         .orderBy(desc(submissions.submittedAt), desc(submissions.id))
         .limit(options.limit)
@@ -24,7 +36,7 @@ export class SubmissionsRepository {
       this.db
         .select({ count: sql<number>`count(*)` })
         .from(submissions)
-        .where(eq(submissions.formId, formId)),
+        .where(condition),
     ]);
 
     return {

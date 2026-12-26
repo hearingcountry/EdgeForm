@@ -5,6 +5,31 @@ import { ownerIdFor, seedForms, seedSubmissions } from "./scale-helpers";
 const OWNER = "counts-owner@example.com";
 const DAY_MS = 86_400_000;
 
+it("searches across pages and counts only the owner's daily responses", async () => {
+  const harness = await createHarness("dashboard-search", { ADMIN_EMAILS: OWNER });
+  const cookie = await loginAsAdmin(harness, OWNER);
+  await seedForms(harness.db, await ownerIdFor(harness.db, OWNER), "s", 1, 1);
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  await seedSubmissions(harness.db, "s", 1, 51, `CASE WHEN s.k = 1 THEN ${today.getTime() - 8 * DAY_MS} ELSE ${today.getTime() + 1} END`);
+  const result = await harness.fetch("/api/forms/s1/submissions?page=1&limit=25&search=Answer%201", { cookie });
+  expect(result.status).toBe(200);
+  expect(result.body.total).toBe(11);
+  expect(result.body.submissions.some((row: { id: string }) => row.id === "s1-s1")).toBe(true);
+  const recent = await harness.fetch("/api/forms/s1/submissions?days=7&search=Answer%201", { cookie });
+  expect(recent.body.total).toBe(10);
+  expect(recent.body.submissions.some((row: { id: string }) => row.id === "s1-s1")).toBe(false);
+  const old = await harness.fetch("/api/forms/s1/submissions?days=7&search=Answer%2051", { cookie });
+  expect(old.body.total).toBe(1);
+  const dashboard = await harness.fetch("/api/forms", { cookie });
+  expect(dashboard.body.dailySubmissions.at(-1).count).toBe(50);
+  expect(dashboard.body.dailySubmissions.at(-9).count).toBe(1);
+  const updated = await harness.fetch("/api/forms/s1/submissions/s1-s1/status", { method: "PATCH", cookie, body: JSON.stringify({ isRead: true, isStarred: true, isDone: true }) });
+  expect(updated.status).toBe(200);
+  const after = await harness.fetch("/api/forms/s1/submissions?search=Answer%201", { cookie });
+  expect(after.body.submissions.find((row: { id: string }) => row.id === "s1-s1")).toMatchObject({ isRead: true, isStarred: true, isDone: true });
+});
+
 async function walkResponsePages(
   harness: Awaited<ReturnType<typeof createHarness>>,
   cookie: string,

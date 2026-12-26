@@ -143,6 +143,9 @@ export const submissions = sqliteTable(
     ipHash: text("ip_hash"),
     answersJson: text("answers_json").notNull(),
     submittedAt: integer("submitted_at").notNull(),
+      isRead: integer("is_read").notNull().default(0),
+      isStarred: integer("is_starred").notNull().default(0),
+      isDone: integer("is_done").notNull().default(0),
   },
   (table) => [
     uniqueIndex("uq_submissions_form_dedupe").on(table.formId, table.dedupeKey),

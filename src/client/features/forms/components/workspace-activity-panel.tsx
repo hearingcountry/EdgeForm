@@ -58,54 +58,16 @@ interface DayBucket {
   key: string;
   label: string;
   level: 0 | 1 | 2 | 3 | 4;
-  touchedForms: number;
-  responsesHint: number;
+  count: number;
 }
 
-function buildRecentActivity(forms: FormSummary[]): DayBucket[] {
-  const days = 28;
-  const now = new Date();
-  const buckets: DayBucket[] = [];
-
-  for (let i = days - 1; i >= 0; i--) {
-    const d = new Date(now);
-    d.setDate(now.getDate() - i);
-    const key = d.toISOString().slice(0, 10);
-    const label = d.toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-    });
-
-    let touchedForms = 0;
-    let responsesHint = 0;
-
-    for (const f of forms) {
-      const updatedDay = Number.isFinite(f.updatedAt)
-        ? new Date(f.updatedAt).toISOString().slice(0, 10)
-        : "";
-      const createdDay = Number.isFinite(f.createdAt)
-        ? new Date(f.createdAt).toISOString().slice(0, 10)
-        : "";
-      if (updatedDay === key || createdDay === key) {
-        touchedForms += 1;
-        responsesHint += f.submissionCount;
-      }
-    }
-
-    const score = touchedForms * 2 + Math.min(4, Math.ceil(responsesHint / 3));
-    const level: 0 | 1 | 2 | 3 | 4 =
-      score === 0 ? 0 : score <= 2 ? 1 : score <= 4 ? 2 : score <= 6 ? 3 : 4;
-
-    buckets.push({
-      key,
-      label,
-      level,
-      touchedForms,
-      responsesHint,
-    });
-  }
-
-  return buckets;
+function buildRecentActivity(days: Array<{ date: string; count: number }>): DayBucket[] {
+  return days.map(({ date, count }) => ({
+    key: date,
+    label: date,
+    count,
+    level: count === 0 ? 0 : count <= 2 ? 1 : count <= 5 ? 2 : count <= 10 ? 3 : 4,
+  }));
 }
 
 /* Vibrant lavender to electric-violet activity ramp (alive on light & dark trays) */
@@ -120,8 +82,9 @@ const LEVEL_STYLES: Record<0 | 1 | 2 | 3 | 4, string> = {
 /**
  * WorkspacePulseCard — luminous nested-tray 28-day activity heatmap with live readout & mini stat islands.
  */
-export function WorkspacePulseCard({ forms }: { forms: FormSummary[] }) {
-  const buckets = React.useMemo(() => buildRecentActivity(forms), [forms]);
+export function WorkspacePulseCard({ forms, dailySubmissions }: { forms: FormSummary[]; dailySubmissions: Array<{ date: string; count: number }> }) {
+  const [days, setDays] = React.useState(7);
+  const buckets = React.useMemo(() => buildRecentActivity(dailySubmissions.slice(-days)), [dailySubmissions, days]);
   const [hovered, setHovered] = React.useState<DayBucket | null>(null);
 
   const activeDays = buckets.filter((b) => b.level > 0).length;
@@ -144,22 +107,16 @@ export function WorkspacePulseCard({ forms }: { forms: FormSummary[] }) {
             </div>
             <p className="mt-1 text-[12px] text-muted-foreground">
               {hovered
-                ? `${hovered.label}: ${hovered.touchedForms} ${
-                    hovered.touchedForms === 1 ? "form" : "forms"
-                  }${
-                    hovered.responsesHint > 0
-                      ? ` (${hovered.responsesHint} entries)`
-                      : ""
-                  }`
-                : `${activeDays} active ${
-                    activeDays === 1 ? "day" : "days"
-                  } over the last 4 weeks`}
+                ? `${hovered.label}: ${hovered.count} ${hovered.count === 1 ? "response" : "responses"}`
+                : `${activeDays} ${activeDays === 1 ? "day" : "days"} with responses over the last ${days} days (UTC)`}
             </p>
           </div>
 
-          <span className="studio-pill-lime shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold tabular-nums">
-            28 days
-          </span>
+          <select aria-label="Response trend period" value={days} onChange={(event) => setDays(Number(event.target.value))} className="rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground">
+            <option value={7}>7 days</option>
+            <option value={14}>14 days</option>
+            <option value={30}>30 days</option>
+          </select>
         </div>
 
         {/* Crisp white island holding the vibrant heatmap */}
@@ -167,7 +124,7 @@ export function WorkspacePulseCard({ forms }: { forms: FormSummary[] }) {
           <div
             className="grid grid-cols-7 gap-1.5"
             role="list"
-            aria-label="28-day workspace activity"
+            aria-label={`${days}-day response activity`}
           >
             {buckets.map((day) => (
               <motion.button
@@ -180,7 +137,7 @@ export function WorkspacePulseCard({ forms }: { forms: FormSummary[] }) {
                 onFocus={() => setHovered(day)}
                 onMouseLeave={() => setHovered(null)}
                 onBlur={() => setHovered(null)}
-                aria-label={`${day.label}: ${day.touchedForms} forms updated`}
+                aria-label={`${day.label}: ${day.count} responses (UTC)`}
                 className={cn(
                   "aspect-square w-full rounded-[7px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   LEVEL_STYLES[day.level]
@@ -190,7 +147,7 @@ export function WorkspacePulseCard({ forms }: { forms: FormSummary[] }) {
           </div>
 
           <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-2.5 text-[11px] text-muted-foreground">
-            <span>Forms &amp; responses</span>
+            <span>Responses per day (UTC)</span>
             <div className="flex items-center gap-1">
               <span>Less</span>
               {([0, 1, 2, 3, 4] as const).map((lvl) => (

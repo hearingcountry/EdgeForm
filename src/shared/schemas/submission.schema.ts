@@ -45,7 +45,16 @@ export interface SubmissionRecord {
   respondentName: string | null;
   answers: Record<string, StoredAnswerEntry>;
   submittedAt: number;
+  isRead?: boolean;
+  isStarred?: boolean;
+  isDone?: boolean;
 }
+
+export const submissionStatusSchema = z.object({
+  isRead: z.boolean().optional(),
+  isStarred: z.boolean().optional(),
+  isDone: z.boolean().optional(),
+}).strict().refine((value) => Object.keys(value).length > 0);
 
 export interface DailySubmissionPoint {
   date: string; // YYYY-MM-DD (UTC)

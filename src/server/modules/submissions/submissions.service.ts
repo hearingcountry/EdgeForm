@@ -41,6 +41,9 @@ function mapSubmissionRow(row: SubmissionRow): SubmissionRecord {
     respondentName: row.respondentName,
     answers: parseAnswersJson(row.answersJson),
     submittedAt: row.submittedAt,
+    isRead: row.isRead === 1,
+    isStarred: row.isStarred === 1,
+    isDone: row.isDone === 1,
   };
 }
 
@@ -78,10 +81,16 @@ export class SubmissionsService {
     private readonly submissionsRepo: SubmissionsRepository
   ) {}
 
+  async updateStatus(ownerId: string, formId: string, submissionId: string, status: { isRead?: boolean; isStarred?: boolean; isDone?: boolean }) {
+    await this.formsService.assertOwnedForm(ownerId, formId);
+    const updated = await this.submissionsRepo.updateStatus(formId, submissionId, status);
+    if (!updated) throw new NotFoundException("Submission not found.");
+  }
+
   async listFormSubmissions(
     ownerId: string,
     formId: string,
-    options: { page: number; limit: number }
+    options: { page: number; limit: number; search?: string; days?: number }
   ): Promise<{
     submissions: SubmissionRecord[];
     total: number;
@@ -97,6 +106,8 @@ export class SubmissionsService {
     const { rows, total } = await this.submissionsRepo.listPaginated(formId, {
       limit,
       offset,
+      search: options.search,
+      since: options.days ? Date.now() - options.days * 86_400_000 : undefined,
     });
 
     return {

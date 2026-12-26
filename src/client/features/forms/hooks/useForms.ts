@@ -31,6 +31,14 @@ export function useFormsList(enabled = true) {
   });
 }
 
+export function useSearchResponses(search: string, enabled = true) {
+  return useQuery({
+    queryKey: ["forms", "search-responses", search] as const,
+    queryFn: () => api.forms.searchResponses(search),
+    enabled: enabled && search.trim().length >= 2,
+  });
+}
+
 export function useFormDetail(id: string) {
   return useQuery(formDetailQueryOptions(id));
 }

@@ -4,14 +4,14 @@
 
 Ringkasan semua paket. Detail, checklist, dan bukti ada di [docs/roadmap](docs/roadmap/README.md).
 
-Berdasarkan berkas paket per 2026-12-26. Kriteria selesai: **28/36** (78%).
+Berdasarkan berkas paket per 2026-12-26. Kriteria selesai: **34/42** (81%).
 
 ## Ringkasan per status
 
 | Status | Paket |
 |---|---|
 | Backlog | 2 |
-| In Progress | 2 |
+| In Progress | 4 |
 | Blocked | 0 |
 | Review | 0 |
 | Done | 9 |
@@ -40,7 +40,7 @@ Kriteria 15/15 · ██████████ · 100%
 
 ## Fase 3: Produksi dan integrasi
 
-Kriteria 11/19 · ██████░░░░ · 58%
+Kriteria 17/25 · ███████░░░ · 68%
 
 | Paket | Judul | Status | Deployment | Kriteria | Branch |
 |---|---|---|---|---|---|
@@ -51,3 +51,5 @@ Kriteria 11/19 · ██████░░░░ · 58%
 | [P10](docs/roadmap/P10-hosted.md) | Pilot hosted dengan pemilik terisolasi | In Progress | — | 2/3 | `main` |
 | [P11](docs/roadmap/P11-deliveries.md) | Pengiriman webhook dan email yang dapat dipulihkan | Done | — | 2/2 | `main` |
 | [P12](docs/roadmap/P12-portable-forms.md) | Eksperimen ekspor dan impor desain form | Done | — | 3/3 | `main` |
+| [P13](docs/roadmap/P13-dashboard.md) | Dashboard dan akurasi statistik | In Progress | — | 3/3 | `main` |
+| [P14](docs/roadmap/P14-response-inbox.md) | Response Inbox dan pencarian | In Progress | — | 3/3 | `main` |
