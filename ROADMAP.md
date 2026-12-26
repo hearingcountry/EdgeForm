@@ -4,7 +4,7 @@
 
 Ringkasan semua paket. Detail, checklist, dan bukti ada di [docs/roadmap](docs/roadmap/README.md).
 
-Berdasarkan berkas paket per 2026-12-25. Kriteria selesai: **28/36** (78%).
+Berdasarkan berkas paket per 2026-12-26. Kriteria selesai: **28/36** (78%).
 
 ## Ringkasan per status
 
