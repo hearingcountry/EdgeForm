@@ -1,7 +1,12 @@
 import { HugeiconsIcon } from "@hugeicons/react";
 import { RefreshIcon } from "@hugeicons/core-free-icons";
+import { toast } from "sonner";
+import { ApiClientError } from "@/client/lib/api";
 import { formatDateTime } from "@/client/lib/utils";
-import { useAutomationDeliveries } from "../hooks/useAutomation";
+import {
+  useAutomationDeliveries,
+  useRetryDelivery,
+} from "../hooks/useAutomation";
 import { Badge } from "@/client/components/ui/badge";
 import { Button } from "@/client/components/ui/button";
 import { Skeleton } from "@/client/components/ui/skeleton";
@@ -30,6 +35,7 @@ const STATUS_LABEL: Record<string, string> = {
  */
 export function DeliveryLog({ formId }: DeliveryLogProps) {
   const { data, isLoading, isFetching, refetch } = useAutomationDeliveries(formId);
+  const retry = useRetryDelivery(formId);
 
   if (isLoading) {
     return <Skeleton className="h-40 w-full" />;
@@ -70,6 +76,7 @@ export function DeliveryLog({ formId }: DeliveryLogProps) {
                 <TableHead>Status</TableHead>
                 <TableHead>HTTP</TableHead>
                 <TableHead>Error</TableHead>
+                <TableHead>Aksi</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -104,6 +111,38 @@ export function DeliveryLog({ formId }: DeliveryLogProps) {
                   </TableCell>
                   <TableCell className="max-w-52 truncate text-xs text-muted-foreground">
                     {delivery.error ?? "—"}
+                  </TableCell>
+                  <TableCell>
+                    {/* Test deliveries have no submission, and the API rejects retrying them. */}
+                    {delivery.status === "failed" && delivery.event !== "webhook.test" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={retry.isPending}
+                        aria-label={`Coba lagi pengiriman ${delivery.event} ${formatDateTime(delivery.createdAt)}`}
+                        onClick={() =>
+                          retry.mutate(delivery.id, {
+                            onSuccess: ({ delivery: updated }) =>
+                              updated.status === "delivered"
+                                ? toast.success("Pengiriman berhasil")
+                                : toast.error("Pengiriman masih gagal", {
+                                    description: updated.error ?? undefined,
+                                  }),
+                            onError: (error) =>
+                              toast.error("Gagal mengulang pengiriman", {
+                                description:
+                                  error instanceof ApiClientError
+                                    ? error.message
+                                    : undefined,
+                              }),
+                          })
+                        }
+                      >
+                        {retry.isPending && retry.variables === delivery.id
+                          ? "Mengirim…"
+                          : "Coba lagi"}
+                      </Button>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}

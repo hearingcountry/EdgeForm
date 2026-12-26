@@ -78,6 +78,11 @@ export const automationApi = {
     request<{ deliveries: AutomationDelivery[] }>(
       `/api/automation/${encodeURIComponent(formId)}/deliveries`
     ),
+  retryDelivery: (formId: string, deliveryId: string) =>
+    request<{ delivery: AutomationDelivery }>(
+      `/api/automation/${encodeURIComponent(formId)}/deliveries/${encodeURIComponent(deliveryId)}/retry`,
+      { method: "POST" }
+    ),
   testWebhook: (formId: string) =>
     request<WebhookTestResult>(
       `/api/automation/${encodeURIComponent(formId)}/webhook/test`,

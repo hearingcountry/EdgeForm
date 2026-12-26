@@ -65,6 +65,20 @@ export function useSaveEmailConfig(formId: string) {
   });
 }
 
+/** Refreshes the log after success and after a rejected retry (its state may have changed). */
+export function useRetryDelivery(formId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (deliveryId: string) =>
+      automationApi.retryDelivery(formId, deliveryId),
+    onSettled: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ["automation", formId, "deliveries"],
+      });
+    },
+  });
+}
+
 export function useTestWebhook(formId: string) {
   const queryClient = useQueryClient();
   return useMutation({
